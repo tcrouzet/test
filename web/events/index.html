@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Agenda des événements</title>
+  <link rel="stylesheet" href="agenda.css">
+  <script src="events.js" defer></script>
+  <script src="agenda.js" defer></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="page masthead-inner">
+      <h1>Agenda<span>.</span></h1>
+      <a class="download" href="events.csv" download>Télécharger le CSV <span aria-hidden="true">↓</span></a>
+    </div>
+  </header>
+  <main class="page layout">
+    <aside class="sidebar" aria-label="Calendrier et filtres">
+      <section class="panel calendar-panel" aria-label="Calendrier">
+        <div class="month-nav">
+          <button type="button" id="previous" aria-label="Mois précédent">‹</button>
+          <select id="month" aria-label="Mois affiché"></select>
+          <button type="button" id="next" aria-label="Mois suivant">›</button>
+        </div>
+        <div class="weekdays" aria-hidden="true">
+          <span>Lun</span><span>Mar</span><span>Mer</span><span>Jeu</span><span>Ven</span><span>Sam</span><span>Dim</span>
+        </div>
+        <div id="calendar" class="calendar"></div>
+        <div class="calendar-actions">
+          <button type="button" id="whole-month">Tout le mois</button>
+          <button type="button" id="today">Aujourd’hui</button>
+        </div>
+      </section>
+      <section class="panel filters" aria-label="Filtres">
+        <label for="category">Catégorie</label>
+        <select id="category"><option value="">Toutes les catégories</option></select>
+        <label for="subcategory">Sous-catégorie</label>
+        <select id="subcategory"><option value="">Toutes les sous-catégories</option></select>
+      </section>
+    </aside>
+    <section class="agenda" aria-labelledby="period">
+      <label class="sr-only" for="search">Rechercher dans tous les événements</label>
+      <input id="search" type="search" placeholder="Rechercher dans tous les événements">
+      <div class="agenda-heading">
+        <h2 id="period"></h2>
+        <p id="count" role="status"></p>
+      </div>
+      <div id="events"></div>
+      <noscript>Activez JavaScript pour consulter l’agenda.</noscript>
+    </section>
+  </main>
+</body>
+</html>
