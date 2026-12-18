@@ -45,7 +45,14 @@ window.agendaProfiles = {
         "date_fin": "2027-01-24",
         "source": [
           "https://www.musee-orsay.fr/en/program/whats-on/exhibitions/i-spend-my-life-painting"
-        ]
+        ],
+        "geolocalisation": {
+          "latitude": 48.859972,
+          "longitude": 2.326527,
+          "adresse": "Musée d’Orsay, Paris (France)",
+          "precision": "lieu",
+          "source": "https://en.wikipedia.org/wiki/Mus%C3%A9e_d%27Orsay"
+        }
       },
       {
         "nom": "Monet, peindre le temps",
@@ -90,7 +97,14 @@ window.agendaProfiles = {
         "date_fin": "2027-01-31",
         "source": [
           "https://www.musee-orsay.fr/fr/programme/agenda/expositions/mary-cassatt-lindependante"
-        ]
+        ],
+        "geolocalisation": {
+          "latitude": 48.859972,
+          "longitude": 2.326527,
+          "adresse": "Musée d’Orsay, Paris (France)",
+          "precision": "lieu",
+          "source": "https://en.wikipedia.org/wiki/Mus%C3%A9e_d%27Orsay"
+        }
       },
       {
         "nom": "De Renoir à Monet — L’impressionnisme dans la collection Rau",
@@ -195,7 +209,14 @@ window.agendaProfiles = {
         "date_fin": "2027-06-13",
         "source": [
           "https://www.mfa.org/news/advance-exhibition-schedule"
-        ]
+        ],
+        "geolocalisation": {
+          "latitude": 42.339359,
+          "longitude": -71.094292,
+          "adresse": "Museum of Fine Arts, Boston (États-Unis)",
+          "precision": "lieu",
+          "source": "https://www.latlong.net/place/museum-of-fine-arts-boston-usa-33041.html"
+        }
       },
       {
         "nom": "Histoires de paysages. De Monet à Hockney",
@@ -225,7 +246,14 @@ window.agendaProfiles = {
         "date_fin": "2027-06-20",
         "source": [
           "https://new.artsmia.org/exhibition/women-impressionists"
-        ]
+        ],
+        "geolocalisation": {
+          "latitude": 44.9586,
+          "longitude": -93.2742,
+          "adresse": "Minneapolis Institute of Art, Minneapolis (États-Unis)",
+          "precision": "lieu",
+          "source": "https://en.wikipedia.org/wiki/Minneapolis_Institute_of_Art"
+        }
       },
       {
         "nom": "Mary Cassatt: I Am Independent",
@@ -240,7 +268,14 @@ window.agendaProfiles = {
         "date_fin": "2027-11-28",
         "source": [
           "https://www.mfa.org/news/advance-exhibition-schedule"
-        ]
+        ],
+        "geolocalisation": {
+          "latitude": 42.339359,
+          "longitude": -71.094292,
+          "adresse": "Museum of Fine Arts, Boston (États-Unis)",
+          "precision": "lieu",
+          "source": "https://www.latlong.net/place/museum-of-fine-arts-boston-usa-33041.html"
+        }
       },
       {
         "nom": "Taikan / Monet. Impressions japonaises",
@@ -255,7 +290,14 @@ window.agendaProfiles = {
         "date_fin": "2027-11-01",
         "source": [
           "https://www.mdig.fr/en/exhibitions-and-activities/exhibitions/taikan-monet-japanese-impressions/"
-        ]
+        ],
+        "geolocalisation": {
+          "latitude": 49.07635,
+          "longitude": 1.53133,
+          "adresse": "Musée des impressionnismes Giverny, Giverny (France)",
+          "precision": "lieu",
+          "source": "https://mapcarta.com/N701806527"
+        }
       },
       {
         "nom": "Claude Monet. À la recherche de l’impossible",
@@ -285,7 +327,14 @@ window.agendaProfiles = {
         "date_fin": "2028-03-12",
         "source": [
           "https://www.clevelandart.org/exhibitions/masterworks-impressionists-norton-simon-museum"
-        ]
+        ],
+        "geolocalisation": {
+          "latitude": 41.50889,
+          "longitude": -81.61167,
+          "adresse": "Cleveland Museum of Art, Cleveland (États-Unis)",
+          "precision": "lieu",
+          "source": "https://en.wikipedia.org/wiki/Cleveland_Museum_of_Art"
+        }
       }
     ]
   },
@@ -350,7 +399,23 @@ window.agendaProfiles = {
         "date_fin": "",
         "source": [
           "https://www.paris-nice.fr/fr/actus/2027/a-votre-eze/25357"
-        ]
+        ],
+        "retransmissions": [
+          {
+            "type": "Télévision",
+            "diffuseur": "France Télévisions",
+            "territoire": "France",
+            "url": "",
+            "source": "https://storage-aso.lequipe.fr/ASO/cycling_tdf/france-televisions-et-amaury-sport-organisation-renouvellent-leur-partenariat-jusqu-en-2030.pdf"
+          }
+        ],
+        "geolocalisation": {
+          "latitude": 43.7032,
+          "longitude": 7.2528,
+          "adresse": "Commune de départ · Nice (France)",
+          "precision": "ville",
+          "source": "https://geo.api.gouv.fr/communes/06088?fields=nom,centre"
+        }
       },
       {
         "nom": "Paris–Nice — étape 8",
@@ -365,7 +430,23 @@ window.agendaProfiles = {
         "date_fin": "",
         "source": [
           "https://www.paris-nice.fr/fr/actus/2027/a-votre-eze/25357"
-        ]
+        ],
+        "retransmissions": [
+          {
+            "type": "Télévision",
+            "diffuseur": "France Télévisions",
+            "territoire": "France",
+            "url": "",
+            "source": "https://storage-aso.lequipe.fr/ASO/cycling_tdf/france-televisions-et-amaury-sport-organisation-renouvellent-leur-partenariat-jusqu-en-2030.pdf"
+          }
+        ],
+        "geolocalisation": {
+          "latitude": 43.7032,
+          "longitude": 7.2528,
+          "adresse": "Commune de départ · Nice (France)",
+          "precision": "ville",
+          "source": "https://geo.api.gouv.fr/communes/06088?fields=nom,centre"
+        }
       },
       {
         "nom": "Tour des Alpes — étape 1",
@@ -680,7 +761,23 @@ window.agendaProfiles = {
         "date_fin": "",
         "source": [
           "https://www.letour.fr/fr/parcours-general"
-        ]
+        ],
+        "retransmissions": [
+          {
+            "type": "Télévision",
+            "diffuseur": "France Télévisions",
+            "territoire": "France",
+            "url": "",
+            "source": "https://storage-aso.lequipe.fr/ASO/cycling_tdf/france-televisions-et-amaury-sport-organisation-renouvellent-leur-partenariat-jusqu-en-2030.pdf"
+          }
+        ],
+        "geolocalisation": {
+          "latitude": 46,
+          "longitude": 5.0443,
+          "adresse": "Commune de départ · Villars-les-Dombes (France)",
+          "precision": "ville",
+          "source": "https://geo.api.gouv.fr/communes/01443?fields=nom,centre"
+        }
       },
       {
         "nom": "Tour de France — étape 10",
@@ -695,7 +792,23 @@ window.agendaProfiles = {
         "date_fin": "",
         "source": [
           "https://www.letour.fr/fr/parcours-general"
-        ]
+        ],
+        "retransmissions": [
+          {
+            "type": "Télévision",
+            "diffuseur": "France Télévisions",
+            "territoire": "France",
+            "url": "",
+            "source": "https://storage-aso.lequipe.fr/ASO/cycling_tdf/france-televisions-et-amaury-sport-organisation-renouvellent-leur-partenariat-jusqu-en-2030.pdf"
+          }
+        ],
+        "geolocalisation": {
+          "latitude": 45.9024,
+          "longitude": 6.1264,
+          "adresse": "Commune de départ · Annecy (France)",
+          "precision": "ville",
+          "source": "https://geo.api.gouv.fr/communes/74010?fields=nom,centre"
+        }
       },
       {
         "nom": "Tour de France — étape 11",
@@ -710,7 +823,23 @@ window.agendaProfiles = {
         "date_fin": "",
         "source": [
           "https://www.letour.fr/fr/parcours-general"
-        ]
+        ],
+        "retransmissions": [
+          {
+            "type": "Télévision",
+            "diffuseur": "France Télévisions",
+            "territoire": "France",
+            "url": "",
+            "source": "https://storage-aso.lequipe.fr/ASO/cycling_tdf/france-televisions-et-amaury-sport-organisation-renouvellent-leur-partenariat-jusqu-en-2030.pdf"
+          }
+        ],
+        "geolocalisation": {
+          "latitude": 46.0625,
+          "longitude": 6.5775,
+          "adresse": "Commune de départ · Cluses (France)",
+          "precision": "ville",
+          "source": "https://geo.api.gouv.fr/communes/74081?fields=nom,centre"
+        }
       },
       {
         "nom": "Tour de France — étape 14",
@@ -725,7 +854,23 @@ window.agendaProfiles = {
         "date_fin": "",
         "source": [
           "https://www.letour.fr/fr/parcours-general"
-        ]
+        ],
+        "retransmissions": [
+          {
+            "type": "Télévision",
+            "diffuseur": "France Télévisions",
+            "territoire": "France",
+            "url": "",
+            "source": "https://storage-aso.lequipe.fr/ASO/cycling_tdf/france-televisions-et-amaury-sport-organisation-renouvellent-leur-partenariat-jusqu-en-2030.pdf"
+          }
+        ],
+        "geolocalisation": {
+          "latitude": 43.61,
+          "longitude": 3.8742,
+          "adresse": "Commune de départ · Montpellier (France)",
+          "precision": "ville",
+          "source": "https://geo.api.gouv.fr/communes/34172?fields=nom,centre"
+        }
       },
       {
         "nom": "Tour de France — étape 18",
@@ -740,7 +885,23 @@ window.agendaProfiles = {
         "date_fin": "",
         "source": [
           "https://www.letour.fr/fr/parcours-general"
-        ]
+        ],
+        "retransmissions": [
+          {
+            "type": "Télévision",
+            "diffuseur": "France Télévisions",
+            "territoire": "France",
+            "url": "",
+            "source": "https://storage-aso.lequipe.fr/ASO/cycling_tdf/france-televisions-et-amaury-sport-organisation-renouvellent-leur-partenariat-jusqu-en-2030.pdf"
+          }
+        ],
+        "geolocalisation": {
+          "latitude": 43.3219,
+          "longitude": -0.3435,
+          "adresse": "Commune de départ · Pau (France)",
+          "precision": "ville",
+          "source": "https://geo.api.gouv.fr/communes/64445?fields=nom,centre"
+        }
       },
       {
         "nom": "Tour de France — étape 19",
@@ -755,7 +916,23 @@ window.agendaProfiles = {
         "date_fin": "",
         "source": [
           "https://www.letour.fr/fr/parcours-general"
-        ]
+        ],
+        "retransmissions": [
+          {
+            "type": "Télévision",
+            "diffuseur": "France Télévisions",
+            "territoire": "France",
+            "url": "",
+            "source": "https://storage-aso.lequipe.fr/ASO/cycling_tdf/france-televisions-et-amaury-sport-organisation-renouvellent-leur-partenariat-jusqu-en-2030.pdf"
+          }
+        ],
+        "geolocalisation": {
+          "latitude": 43.3951,
+          "longitude": -1.3196,
+          "adresse": "Commune de départ · Hasparren (France)",
+          "precision": "ville",
+          "source": "https://geo.api.gouv.fr/communes/64256?fields=nom,centre"
+        }
       },
       {
         "nom": "Tour de France Femmes — étape 8",
@@ -770,7 +947,23 @@ window.agendaProfiles = {
         "date_fin": "",
         "source": [
           "https://www.letourfemmes.fr/fr/parcours-general"
-        ]
+        ],
+        "retransmissions": [
+          {
+            "type": "Télévision",
+            "diffuseur": "France Télévisions",
+            "territoire": "France",
+            "url": "",
+            "source": "https://storage-aso.lequipe.fr/ASO/cycling_tdf/france-televisions-et-amaury-sport-organisation-renouvellent-leur-partenariat-jusqu-en-2030.pdf"
+          }
+        ],
+        "geolocalisation": {
+          "latitude": 45.5788,
+          "longitude": 2.7467,
+          "adresse": "Commune de départ · La Bourboule (France)",
+          "precision": "ville",
+          "source": "https://geo.api.gouv.fr/communes/63047?fields=nom,centre"
+        }
       },
       {
         "nom": "Tour de France Femmes — étape 9",
@@ -785,7 +978,23 @@ window.agendaProfiles = {
         "date_fin": "",
         "source": [
           "https://www.letourfemmes.fr/fr/parcours-general"
-        ]
+        ],
+        "retransmissions": [
+          {
+            "type": "Télévision",
+            "diffuseur": "France Télévisions",
+            "territoire": "France",
+            "url": "",
+            "source": "https://storage-aso.lequipe.fr/ASO/cycling_tdf/france-televisions-et-amaury-sport-organisation-renouvellent-leur-partenariat-jusqu-en-2030.pdf"
+          }
+        ],
+        "geolocalisation": {
+          "latitude": 45.787,
+          "longitude": 3.1127,
+          "adresse": "Commune de départ · Clermont-Ferrand (France)",
+          "precision": "ville",
+          "source": "https://geo.api.gouv.fr/communes/63113?fields=nom,centre"
+        }
       },
       {
         "nom": "Mondiaux UCI sur route — course en ligne hommes élite",
@@ -801,7 +1010,23 @@ window.agendaProfiles = {
         "source": [
           "https://www.hautesavoie2027.com/actualites/le-programme-officiel-des-championnats-du-monde-de-cyclisme-uci-2027",
           "https://www.hautesavoie2027.com/discipline/course-en-ligne"
-        ]
+        ],
+        "retransmissions": [
+          {
+            "type": "Télévision",
+            "diffuseur": "France Télévisions",
+            "territoire": "France",
+            "url": "",
+            "source": "https://www.francetvpro.fr/contenu-de-presse/77060910"
+          }
+        ],
+        "geolocalisation": {
+          "latitude": 45.9323,
+          "longitude": 6.6041,
+          "adresse": "Commune de départ · Sallanches (France)",
+          "precision": "ville",
+          "source": "https://geo.api.gouv.fr/communes/74256?fields=nom,centre"
+        }
       },
       {
         "nom": "Mondiaux UCI sur route — course en ligne femmes élite",
@@ -817,7 +1042,23 @@ window.agendaProfiles = {
         "source": [
           "https://www.hautesavoie2027.com/actualites/le-programme-officiel-des-championnats-du-monde-de-cyclisme-uci-2027",
           "https://www.hautesavoie2027.com/discipline/course-en-ligne"
-        ]
+        ],
+        "retransmissions": [
+          {
+            "type": "Télévision",
+            "diffuseur": "France Télévisions",
+            "territoire": "France",
+            "url": "",
+            "source": "https://www.francetvpro.fr/contenu-de-presse/77060910"
+          }
+        ],
+        "geolocalisation": {
+          "latitude": 45.9323,
+          "longitude": 6.6041,
+          "adresse": "Commune de départ · Sallanches (France)",
+          "precision": "ville",
+          "source": "https://geo.api.gouv.fr/communes/74256?fields=nom,centre"
+        }
       }
     ]
   }

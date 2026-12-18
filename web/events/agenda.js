@@ -114,6 +114,17 @@ function countLabel(count) {
   return `${numberFormat.format(count)} ${count > 1 ? "événements" : "événement"}`;
 }
 
+function externalLink(href, text = "") {
+  const url = URL.canParse(href) ? new URL(href) : null;
+  if (!url || !["http:", "https:"].includes(url.protocol)) return null;
+  const anchor = node("a", "", text || url.hostname.replace(/^www\./, ""));
+  anchor.href = url.href;
+  anchor.title = url.href;
+  anchor.target = "_blank";
+  anchor.rel = "noopener noreferrer";
+  return anchor;
+}
+
 function renderEvent(event) {
   const card = node("article", "event-card");
   const label = node("span", "label", `${event.categorie} · ${event.sous_categorie}`);
@@ -125,18 +136,33 @@ function renderEvent(event) {
     const dates = dateFormat.formatRange(asDate(event.date), asDate(event.date_fin));
     card.append(node("p", "event-meta", dates));
   }
+  const geo = event.geolocalisation;
+  if (geo && Number.isFinite(geo.latitude) && Number.isFinite(geo.longitude)) {
+    const zoom = geo.precision === "ville" ? 12 : 17;
+    const map = externalLink(
+      `https://www.openstreetmap.org/?mlat=${geo.latitude}&mlon=${geo.longitude}#map=${zoom}/${geo.latitude}/${geo.longitude}`,
+      geo.precision === "ville" ? "Carte de la ville" : "Carte du lieu"
+    );
+    const place = node("p", "event-meta", geo.adresse ? `${geo.adresse} · ` : "");
+    place.append(map);
+    card.append(place);
+  }
+  for (const broadcast of event.retransmissions ?? []) {
+    const title = [broadcast.type, broadcast.diffuseur, broadcast.territoire].filter(Boolean).join(" · ");
+    const link = externalLink(broadcast.url, title);
+    const line = node("p", "event-meta", link ? "" : title);
+    if (link) line.append(link);
+    const source = externalLink(broadcast.source, "Voir l’annonce");
+    if (source && broadcast.source !== broadcast.url) line.append(" · ", source);
+    card.append(line);
+  }
 
   const details = node("details");
   const links = node("ul");
   for (const link of event.liens) {
-    const url = URL.canParse(link) ? new URL(link) : null;
-    if (!url || !["http:", "https:"].includes(url.protocol)) continue;
+    const anchor = externalLink(link);
+    if (!anchor) continue;
     const item = node("li");
-    const anchor = node("a", "", url.hostname.replace(/^www\./, ""));
-    anchor.href = url.href;
-    anchor.title = url.href;
-    anchor.target = "_blank";
-    anchor.rel = "noopener noreferrer";
     item.append(anchor);
     links.append(item);
   }
@@ -144,6 +170,12 @@ function renderEvent(event) {
   if (links.children.length) details.append(links);
   const sources = node("ul");
   for (const source of event.source) sources.append(node("li", "", source));
+  const geoSource = geo && externalLink(geo.source, "Source des coordonnées");
+  if (geoSource) {
+    const item = node("li");
+    item.append(geoSource);
+    sources.append(item);
+  }
   details.append(sources);
   card.append(details);
   return card;
