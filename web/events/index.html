@@ -4,32 +4,38 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Agenda des événements</title>
-  <link rel="stylesheet" href="agenda.css?v=4ee916e7f112">
+  <link rel="stylesheet" href="agenda.css?v=ca81b8432ed4">
   <script src="events.js?v=1033a38dc716" defer></script>
   <script src="agendas.js?v=2e4495ad8685" defer></script>
   <script src="world.js?v=9926335a7394" defer></script>
   <script src="day-map.js?v=c03d2f20d20e" defer></script>
-  <script src="profile.js?v=c33d6cbdb957" defer></script>
-  <script src="agenda.js?v=159d51d26225" defer></script>
+  <script src="profile.js?v=638fddc803a7" defer></script>
+  <script src="agenda.js?v=53fb9c5013d6" defer></script>
 </head>
 <body>
   <div class="phone">
   <section id="login-screen" class="login-screen" aria-labelledby="login-title">
-    <h1 id="login-title">Agenda<span>.</span></h1>
-    <div class="login-card">
-      <h2 id="login-heading" tabindex="-1">Ton agenda, à ta façon</h2>
-      <button type="button" id="preview-login" class="primary-action">Se connecter en démo</button>
-      <p>Cette maquette s’ouvre sans identifiants.</p>
-    </div>
+    <h1 id="login-title" aria-label="Agenda"><span class="agenda-brand" aria-hidden="true"></span></h1>
+    <form class="login-card" id="login-form" aria-labelledby="login-heading">
+      <h2 id="login-heading">Connexion</h2>
+      <p>Démo locale. Choisis un pseudo et un code réservé à la démo.</p>
+      <label for="login-name">Pseudo</label>
+      <input id="login-name" autocomplete="off" required minlength="2" maxlength="32">
+      <label for="login-code">Code de démo</label>
+      <input id="login-code" type="password" inputmode="numeric" autocomplete="off" pattern="[0-9]{4,8}" placeholder="4 à 8 chiffres" required>
+      <p id="login-error" role="status"></p>
+      <button type="submit" id="login-sign-in" class="primary-action">Se connecter</button>
+      <button type="submit" id="login-create">Créer un profil</button>
+    </form>
   </section>
   <div id="agenda-app" hidden>
   <header class="masthead">
     <div class="page masthead-inner">
       <div>
-        <h1><a href="index.html" aria-label="Agenda, accueil">Agenda<span>.</span></a></h1>
+        <h1><a href="index.html" aria-label="Agenda, accueil"><span class="agenda-brand" aria-hidden="true"></span></a></h1>
         <p id="agenda-total" class="agenda-total" hidden></p>
       </div>
-      <button type="button" id="preview-logout">Quitter la démo</button>
+      <button type="button" id="profile-logout">Se déconnecter</button>
     </div>
   </header>
   <main class="page layout">
@@ -65,6 +71,7 @@
     <section class="agenda" aria-labelledby="period">
       <div class="period-header" id="period-header">
         <div class="agenda-heading">
+          <p id="agenda-mode" hidden></p>
           <h2 id="period" tabindex="-1"></h2>
           <p id="count" role="status"></p>
         </div>
@@ -78,7 +85,7 @@
         <input id="search" type="search" placeholder="Rechercher dans cet agenda" hidden>
         <button type="button" id="show-day-map" hidden>Voir la carte du jour</button>
         <button type="button" id="nearby-only" aria-pressed="false" hidden>Près de moi</button>
-        <button type="button" id="show-dismissed" aria-pressed="false" hidden>Événements écartés</button>
+        <button type="button" id="show-dismissed" aria-pressed="false" hidden>Événements effacés</button>
       </div>
       <p id="choice-status" class="choice-status" role="status"></p>
       <section id="suggestions" class="suggestions" aria-labelledby="suggestions-title" hidden>
@@ -109,10 +116,12 @@
     </section>
   </main>
   <nav class="phone-nav" aria-label="Navigation de l’agenda">
-    <button type="button" id="nav-calendar">Calendrier</button>
-    <button type="button" id="nav-search">Rechercher</button>
-    <button type="button" id="edit-profile">Profil</button>
+    <button type="button" id="nav-calendar"><span class="nav-icon nav-calendar" aria-hidden="true"></span>Agenda</button>
+    <button type="button" id="nav-search"><span class="nav-icon nav-search" aria-hidden="true"></span>Recherche</button>
+    <button type="button" id="nav-favorites" aria-pressed="false"><span class="nav-icon nav-heart" aria-hidden="true">♡</span>Favoris</button>
+    <button type="button" id="edit-profile"><span class="nav-icon nav-profile" aria-hidden="true"></span>Profil</button>
   </nav>
+  </div>
   <dialog id="profile-dialog" aria-labelledby="profile-title">
     <form id="profile-form">
       <h2 id="profile-title">Mes centres d’intérêt</h2>
@@ -121,7 +130,7 @@
         <legend>Où veux-tu aller ?</legend>
         <label for="profile-city">Ville ou position</label>
         <div class="location-controls">
-          <input id="profile-city" list="profile-cities" placeholder="Choisir une ville" autocomplete="off">
+          <input id="profile-city" list="profile-cities" placeholder="Choisir une ville" autocomplete="off" required>
           <button type="button" id="locate-profile">Utiliser ma position</button>
         </div>
         <datalist id="profile-cities"></datalist>
@@ -137,7 +146,6 @@
       </div>
     </form>
   </dialog>
-  </div>
   </div>
 </body>
 </html>

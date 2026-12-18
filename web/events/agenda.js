@@ -6,7 +6,8 @@ const personalAgendaId = "mon-agenda";
 const ui = Object.fromEntries(
   ["previous", "month", "next", "calendar", "today", "agenda-type", "category",
     "subcategory", "search", "period", "count", "events", "agenda-total", "period-header", "view-day", "view-month",
-    "previous-page", "next-page", "show-dismissed", "nearby-only", "choice-status", "suggestions", "suggestion-cards"]
+    "previous-page", "next-page", "show-dismissed", "nearby-only", "choice-status", "suggestions", "suggestion-cards",
+    "agenda-mode", "nav-calendar", "nav-favorites"]
     .map(id => [id, document.getElementById(id)])
 );
 const monthFormat = new Intl.DateTimeFormat("fr-FR", {month: "long", year: "numeric"});
@@ -23,7 +24,7 @@ const unique = values => [...new Set(values)].sort((a, b) => a.localeCompare(b, 
 const fold = text => text.toLocaleLowerCase("fr").normalize("NFD").replace(/\p{M}/gu, "")
   .replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 let agenda, events, months, defaultMonth, categories, searchText, dayOrder, dayTones, state;
-let showDismissed = false, nearbyOnly = false;
+let showDismissed = false, nearbyOnly = false, favoritesOnly = false;
 const generalEvents = window.agendaEvents ?? [];
 const catalog = typeof eventKey === "function"
   ? [...new Map([...Object.values(profiles).flatMap(profile => profile.events), ...generalEvents]
@@ -42,18 +43,15 @@ function selectAgenda(id) {
   const next = (id === personalAgendaId ? isPersonal : Object.hasOwn(profiles, id)) ? id : "";
   if (next === agenda) return;
   agenda = next;
-  events = [...(isPersonal ? catalog : profiles[agenda]?.events ?? generalEvents)].sort((a, b) =>
+  events = (isPersonal ? catalog : profiles[agenda]?.events ?? generalEvents)
+    .filter(event => (event.date_fin || event.date) >= today).sort((a, b) =>
     a.date.localeCompare(b.date) || (a.heure || "99:99").localeCompare(b.heure || "99:99") ||
     a.nom.localeCompare(b.nom, "fr"));
   dayOrder = new Map();
   dayTones = new Map();
   for (const event of events) {
-    dayOrder.set(event.date, (dayOrder.get(event.date) ?? 0) + 1);
-    if (!dayTones.has(event.date)) dayTones.set(event.date, event.categorie);
-    if (!event.date_fin) continue;
-    const date = asDate(event.date);
-    date.setDate(date.getDate() + 1);
-    for (let day = dateKey(date); day <= event.date_fin; day = dateKey(date)) {
+    const date = asDate(event.date < today ? today : event.date);
+    for (let day = dateKey(date); day <= (event.date_fin || event.date); day = dateKey(date)) {
       dayOrder.set(day, (dayOrder.get(day) ?? 0) + 1);
       if (!dayTones.has(day)) dayTones.set(day, event.categorie);
       date.setDate(date.getDate() + 1);
@@ -77,16 +75,16 @@ function node(tag, className = "", text = "") {
 
 function readState() {
   const params = new URLSearchParams(location.hash.slice(1));
-  selectAgenda(params.get("agenda") ?? "");
+  selectAgenda(params.get("agenda") ?? (personal?.exists ? personalAgendaId : ""));
   const orderedDays = !location.hash && !dayOrder.has(today) ? [...dayOrder.keys()].sort() : [];
   const initialDay = location.hash ? "" : orderedDays.find(day => day >= today) ?? orderedDays.at(-1) ?? today;
   const month = params.get("mois") ?? initialDay.slice(0, 7);
   const day = params.get("jour") ?? initialDay;
   const category = params.get("categorie") ?? "";
   return {
-    month: /^\d{4}-(0[1-9]|1[0-2])$/.test(month) ? month : defaultMonth,
+    month: /^\d{4}-(0[1-9]|1[0-2])$/.test(month) && month >= currentMonth ? month : defaultMonth,
     day: /^\d{4}-\d{2}-(0[1-9]|[12]\d|3[01])$/.test(day) &&
-      day.startsWith(`${month}-`) && dateKey(asDate(day)) === day ? day : "",
+      day >= today && day.startsWith(`${month}-`) && dateKey(asDate(day)) === day ? day : "",
     category: categories.includes(category) ? category : "",
     subcategory: params.get("sous-categorie") ?? "",
     query: params.get("q") ?? ""
@@ -97,8 +95,10 @@ function update(changes, replace = false) {
   state = {...state, ...changes};
   ui["choice-status"].textContent = "";
   const params = new URLSearchParams({mois: state.month});
+  if (personal?.exists) params.set("agenda", agenda);
   for (const [key, value] of Object.entries({
-    agenda, jour: state.day, categorie: state.category, "sous-categorie": state.subcategory, q: state.query
+    agenda, jour: state.day, categorie: state.category, "sous-categorie": state.subcategory, q: state.query,
+    favoris: favoritesOnly ? "1" : ""
   })) {
     if (value) params.set(key, value);
   }
@@ -114,9 +114,9 @@ function replaceOptions(select, values, selected, title) {
 
 function inPersonalAgenda(event) {
   const choice = personal.choice(event);
-  const dismissed = choice === "dismissed" || choice === "dismissed-saved";
-  if (showDismissed) return dismissed;
-  return !dismissed && (choice === "saved" || personal.matches(event)) &&
+  if (showDismissed) return choice.dismissed;
+  const included = favoritesOnly ? choice.favorite : (choice.marked || choice.favorite || personal.matches(event));
+  return !choice.dismissed && included &&
     (!nearbyOnly || !personal.location || eventDistance(personal.location, event.geolocalisation) <= personal.radius);
 }
 
@@ -126,13 +126,15 @@ function renderCalendar() {
   const offset = (monthDate.getDay() + 6) % 7;
   let counts = dayOrder;
   let tones = dayTones;
-  if (agenda === personalAgendaId) {
+  if (personal?.exists) {
     counts = new Map();
     tones = new Map();
     for (const event of events) {
       const start = event.date.slice(0, 7), end = (event.date_fin || event.date).slice(0, 7);
-      if (start > state.month || end < state.month || !inPersonalAgenda(event)) continue;
-      const first = start === state.month ? Number(event.date.slice(8)) : 1;
+      if (start > state.month || end < state.month) continue;
+      if (agenda === personalAgendaId ? !inPersonalAgenda(event) : personal.choice(event).dismissed) continue;
+      const first = Math.max(start === state.month ? Number(event.date.slice(8)) : 1,
+        state.month === currentMonth ? Number(today.slice(8)) : 1);
       const last = end === state.month ? Number((event.date_fin || event.date).slice(8)) : dayCount;
       for (let day = first; day <= last; day++) {
         const key = `${state.month}-${pad(day)}`;
@@ -148,11 +150,12 @@ function renderCalendar() {
     const button = node("button", "day", numberFormat.format(day));
     button.id = `day-${key}`;
     button.type = "button";
+    button.disabled = key < today;
     button.dataset.day = key;
     button.setAttribute("aria-label", `${dateFormat.format(asDate(key))}, ${countLabel(count)}`);
     button.setAttribute("aria-pressed", String(key === state.day));
     if (key === today) button.setAttribute("aria-current", "date");
-    if (count) {
+    if (count && !button.disabled) {
       button.dataset.hasEvents = "";
       button.dataset.category = tones.get(key);
     }
@@ -232,32 +235,37 @@ function renderEvent(event, suggestion = false) {
   }
   details.append(sources);
   card.append(details);
-  if (agenda === personalAgendaId) {
+  if (personal?.exists) {
     const distance = eventDistance(personal.location, event.geolocalisation);
     if (Number.isFinite(distance)) {
       card.append(node("p", "event-meta", `${numberFormat.format(Math.round(distance))} km à vol d’oiseau`));
     }
     const actions = node("div", "event-actions");
     const choice = personal.choice(event);
-    const action = (label, value, message) => {
+    const action = (label, field, value, message, pressed) => {
       const button = node("button", "", label);
       button.type = "button";
+      if (pressed !== undefined) button.setAttribute("aria-pressed", String(pressed));
       button.addEventListener("click", () => {
-        const saved = personal.setChoice(event, value);
+        const saved = personal.setChoice(event, field, value);
         render();
         ui["choice-status"].textContent = saved ? message : `${message} Choix conservé dans cet onglet.`;
         ui.period.focus({preventScroll: true});
       });
       actions.append(button);
+      return button;
     };
-    if (choice === "dismissed" || choice === "dismissed-saved") {
-      action("Rétablir", choice === "dismissed-saved" ? "saved" : "", "Événement rétabli.");
-    }
-    else {
-      if (choice === "saved") actions.append(node("span", "saved-label", "À suivre"));
-      else action("Garder", "saved", "Événement ajouté à ton agenda.");
-      action("Écarter", choice === "saved" ? "dismissed-saved" : "dismissed",
-        "Événement écarté. Tu peux le rétablir depuis « Événements écartés ».");
+    if (choice.dismissed) {
+      action("Rétablir", "dismissed", false, "Événement rétabli.");
+    } else {
+      action(choice.marked ? "Marqué" : "Marquer", "marked", !choice.marked,
+        choice.marked ? "Marque retirée." : "Événement marqué.", Boolean(choice.marked));
+      const heart = action(choice.favorite ? "♥" : "♡", "favorite", !choice.favorite,
+        choice.favorite ? "Coup de cœur retiré." : "Coup de cœur ajouté.", Boolean(choice.favorite));
+      heart.className = "heart-action";
+      heart.setAttribute("aria-label", choice.favorite ? "Retirer le coup de cœur" : "Mettre un coup de cœur");
+      action("Effacer", "dismissed", true,
+        "Événement effacé de ton agenda. Tu peux le rétablir depuis « Événements effacés ».");
     }
     card.append(actions);
   }
@@ -284,7 +292,11 @@ function render() {
   ui["show-dismissed"].setAttribute("aria-pressed", String(showDismissed));
   ui["nearby-only"].hidden = !isPersonal || !personal.location;
   ui["nearby-only"].setAttribute("aria-pressed", String(nearbyOnly));
-  const firstDay = state.day || `${state.month}-01`;
+  ui["nav-favorites"].setAttribute("aria-pressed", String(favoritesOnly));
+  ui["nav-calendar"].setAttribute("aria-pressed", String(!favoritesOnly));
+  ui["agenda-mode"].hidden = !favoritesOnly && !showDismissed;
+  ui["agenda-mode"].textContent = favoritesOnly ? "Coups de cœur" : "Événements effacés";
+  const firstDay = state.day || (state.month === currentMonth ? today : `${state.month}-01`);
   const lastDay = state.day || `${state.month}-31`;
   const groups = new Map();
   const suggestions = [];
@@ -294,15 +306,17 @@ function render() {
     if (state.subcategory && event.sous_categorie !== state.subcategory) return;
     if (query && !query.split(" ").every(part => searchText[index].includes(part))) return;
     if ((!query || isPersonal) && (event.date > lastDay || (event.date_fin || event.date) < firstDay)) return;
+    if (!isPersonal && personal?.choice(event).dismissed) return;
     if (isPersonal && !inPersonalAgenda(event)) {
       const choice = personal.choice(event);
       const distance = eventDistance(personal.location, event.geolocalisation);
-      if (!showDismissed && !choice && !personal.matches(event) && (!personal.location || distance <= personal.radius)) {
+      if (!showDismissed && !favoritesOnly && !choice.dismissed && !choice.marked && !choice.favorite &&
+          !personal.matches(event) && (!personal.location || distance <= personal.radius)) {
         suggestions.push({event, distance});
       }
       return;
     }
-    const day = (!query || isPersonal) && event.date < firstDay ? firstDay : event.date;
+    const day = (!query || isPersonal) && event.date < firstDay ? firstDay : (event.date < today ? today : event.date);
     if (!groups.has(day)) groups.set(day, []);
     groups.get(day).push(event);
     count++;
@@ -313,10 +327,12 @@ function render() {
   ui.events.dataset.view = state.day ? "day" : "month";
   ui["view-day"].setAttribute("aria-pressed", String(Boolean(state.day)));
   ui["view-month"].setAttribute("aria-pressed", String(!state.day));
+  ui.previous.disabled = state.month === currentMonth;
+  ui["previous-page"].disabled = state.day ? state.day === today : state.month === currentMonth;
   ui.events.replaceChildren();
   if (!count) {
-    const message = window.agendaEvents ?
-      "Aucun événement pour cette sélection." : "Lancez ./run.sh pour générer les événements.";
+    const message = favoritesOnly ? "Aucun coup de cœur pour cette période." :
+      window.agendaEvents ? "Aucun événement pour cette sélection." : "Lancez ./run.sh pour générer les événements.";
     ui.events.append(node("p", "empty", message));
   }
 
@@ -366,10 +382,12 @@ function render() {
 }
 
 function showMonth(month) {
+  if (month < currentMonth) return;
   update({month, day: "", query: ""});
 }
 
 function showDay(day) {
+  if (day < today) return;
   update({month: day.slice(0, 7), day, query: ""});
 }
 
@@ -382,6 +400,7 @@ function turnPage(step) {
     date.setMonth(date.getMonth() + step);
     showMonth(dateKey(date).slice(0, 7));
   }
+  ui["period-header"].scrollIntoView({block: "start"});
 }
 
 for (const [button, step] of [[ui.previous, -1], [ui.next, 1]]) {
@@ -399,10 +418,10 @@ ui["view-day"].addEventListener("click", () => showDay(state.day || (state.month
 ui["previous-page"].addEventListener("click", () => turnPage(-1));
 ui["next-page"].addEventListener("click", () => turnPage(1));
 let swipeStart;
-ui["period-header"].addEventListener("touchstart", event => {
+document.getElementById("events").addEventListener("touchstart", event => {
   swipeStart = event.touches.length === 1 ? event.touches[0] : null;
 }, {passive: true});
-ui["period-header"].addEventListener("touchend", event => {
+document.getElementById("events").addEventListener("touchend", event => {
   if (!swipeStart) return;
   const {clientX, clientY} = event.changedTouches[0];
   const dx = clientX - swipeStart.clientX, dy = clientY - swipeStart.clientY;
@@ -411,9 +430,10 @@ ui["period-header"].addEventListener("touchend", event => {
 }, {passive: true});
 ui.calendar.addEventListener("click", event => {
   const day = event.target.closest("button")?.dataset.day;
-  if (!day) return;
-  update({day: state.day === day ? "" : day, query: ""});
-  document.getElementById(`day-${day}`).focus();
+  if (!day || day < today) return;
+  showDay(day);
+  ui.period.focus({preventScroll: true});
+  ui["period-header"].scrollIntoView({block: "start"});
 });
 ui.category.addEventListener("change", () => update({category: ui.category.value, subcategory: ""}));
 function renderAgendaOptions() {
@@ -424,12 +444,14 @@ function renderAgendaOptions() {
 }
 renderAgendaOptions();
 ui["agenda-type"].addEventListener("change", () => {
+  favoritesOnly = showDismissed = false;
   selectAgenda(ui["agenda-type"].value);
   update({month: defaultMonth, day: "", category: "", subcategory: "", query: ""});
 });
 ui["show-dismissed"].addEventListener("click", () => {
+  favoritesOnly = false;
   showDismissed = !showDismissed;
-  render();
+  update({});
 });
 ui["nearby-only"].addEventListener("click", () => {
   nearbyOnly = !nearbyOnly;
@@ -442,6 +464,8 @@ ui.search.addEventListener("input", () => update({query: ui.search.value}, true)
 function restore() {
   if (document.getElementById("agenda-app").hidden) return;
   state = readState();
+  favoritesOnly = agenda === personalAgendaId && new URLSearchParams(location.hash.slice(1)).get("favoris") === "1";
+  if (favoritesOnly) showDismissed = nearbyOnly = false;
   render();
 }
 window.addEventListener("popstate", restore);
@@ -449,33 +473,37 @@ window.addEventListener("hashchange", restore);
 
 const app = document.getElementById("agenda-app");
 const loginScreen = document.getElementById("login-screen");
-const previewLogin = document.getElementById("preview-login");
 
-function showPreview(active) {
+function showSession(active) {
   app.hidden = !active;
   loginScreen.hidden = active;
-  if (active) restore();
+  if (active) {
+    renderAgendaOptions();
+    restore();
+    ui.month.focus();
+  } else {
+    showDismissed = nearbyOnly = favoritesOnly = false;
+  }
 }
 
-previewLogin.addEventListener("click", () => {
-  try { window.sessionStorage.setItem("agenda.preview", "active"); } catch {}
-  showPreview(true);
-  document.getElementById("month").focus();
-});
-document.getElementById("preview-logout").addEventListener("click", () => {
-  try { window.sessionStorage.removeItem("agenda.preview"); } catch {}
-  personal?.close();
-  showPreview(false);
-  previewLogin.focus();
-});
-document.getElementById("nav-calendar").addEventListener("click", () => {
+ui["nav-calendar"].addEventListener("click", () => {
+  if (favoritesOnly || showDismissed) {
+    favoritesOnly = showDismissed = false;
+    update({});
+  }
   if (!state.query) ui.search.hidden = true;
   ui.month.focus();
+});
+ui["nav-favorites"].addEventListener("click", () => {
+  favoritesOnly = true;
+  showDismissed = nearbyOnly = false;
+  selectAgenda(personalAgendaId);
+  update({day: "", category: "", subcategory: "", query: ""});
+  ui["period-header"].scrollIntoView({block: "start"});
 });
 document.getElementById("nav-search").addEventListener("click", () => {
   ui.search.hidden = false;
   ui.search.focus();
 });
-let previewActive = false;
-try { previewActive = window.sessionStorage.getItem("agenda.preview") === "active"; } catch {}
-showPreview(previewActive);
+showSession(false);
+if (personal) initDemoLogin(personal, showSession);
