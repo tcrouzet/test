@@ -20,6 +20,7 @@ const unique = values => [...new Set(values)].sort((a, b) => a.localeCompare(b, 
 const fold = text => text.toLocaleLowerCase("fr").normalize("NFD").replace(/\p{M}/gu, "")
   .replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 let agenda, events, months, defaultMonth, categories, searchText, dayOrder, state;
+const dayMap = typeof createDayMap === "function" && document.getElementById("day-map") ? createDayMap() : null;
 
 function selectAgenda(id) {
   const next = Object.hasOwn(profiles, id) ? id : "";
@@ -219,6 +220,7 @@ function render() {
     ui.events.append(node("p", "empty", message));
   }
 
+  const dayCards = new Map();
   for (const [day, list] of groups) {
     const date = asDate(day);
     const heading = node("h3", "day-heading");
@@ -230,11 +232,18 @@ function render() {
       node("span", "month-label", compactMonth.format(date)));
     heading.append(time);
     const cards = node("div", "day-cards");
-    cards.append(...list.map(renderEvent));
+    for (const event of list) {
+      const card = renderEvent(event);
+      cards.append(card);
+      if (state.day && event.date <= state.day && (event.date_fin || event.date) >= state.day) {
+        dayCards.set(event, card);
+      }
+    }
     const section = node("section", "day-group");
     section.append(heading, cards);
     ui.events.append(section);
   }
+  dayMap?.show(state.day, dayCards);
 }
 
 function showMonth(month) {
