@@ -6,7 +6,7 @@ events.sort((a, b) => a.date.localeCompare(b.date) ||
 
 const ui = Object.fromEntries(
   ["previous", "month", "next", "calendar", "whole-month", "today", "category",
-    "subcategory", "search", "period", "count", "events"].map(id => [id, document.getElementById(id)])
+    "subcategory", "search", "period", "count", "events", "agenda-total"].map(id => [id, document.getElementById(id)])
 );
 const monthFormat = new Intl.DateTimeFormat("fr-FR", {month: "long", year: "numeric"});
 const dateFormat = new Intl.DateTimeFormat("fr-FR", {dateStyle: "full"});
@@ -30,6 +30,10 @@ const searchText = events.map(event => fold(
 ));
 const dayOrder = new Map();
 for (const event of events) dayOrder.set(event.date, (dayOrder.get(event.date) ?? 0) + 1);
+if (window.agendaEvents) {
+  ui["agenda-total"].textContent = `${countLabel(events.length)} au programme`;
+  ui["agenda-total"].hidden = false;
+}
 let state;
 
 function node(tag, className = "", text = "") {
