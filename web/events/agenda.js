@@ -4,8 +4,8 @@ const profiles = window.agendaProfiles ?? {};
 const personalAgendaId = "mon-agenda";
 
 const ui = Object.fromEntries(
-  ["previous", "month", "next", "calendar", "whole-month", "today", "agenda-type", "category",
-    "subcategory", "search", "period", "count", "events", "agenda-total", "agenda-cover", "view-day", "view-month",
+  ["previous", "month", "next", "calendar", "today", "agenda-type", "category",
+    "subcategory", "search", "period", "count", "events", "agenda-total", "period-header", "view-day", "view-month",
     "previous-page", "next-page", "show-dismissed", "nearby-only", "choice-status", "suggestions", "suggestion-cards"]
     .map(id => [id, document.getElementById(id)])
 );
@@ -22,7 +22,7 @@ const currentMonth = today.slice(0, 7);
 const unique = values => [...new Set(values)].sort((a, b) => a.localeCompare(b, "fr"));
 const fold = text => text.toLocaleLowerCase("fr").normalize("NFD").replace(/\p{M}/gu, "")
   .replace(/[^\p{L}\p{N}]+/gu, " ").trim();
-let agenda, events, months, defaultMonth, categories, searchText, dayOrder, state;
+let agenda, events, months, defaultMonth, categories, searchText, dayOrder, dayTones, state;
 let showDismissed = false, nearbyOnly = false;
 const generalEvents = window.agendaEvents ?? [];
 const catalog = typeof eventKey === "function"
@@ -46,13 +46,16 @@ function selectAgenda(id) {
     a.date.localeCompare(b.date) || (a.heure || "99:99").localeCompare(b.heure || "99:99") ||
     a.nom.localeCompare(b.nom, "fr"));
   dayOrder = new Map();
+  dayTones = new Map();
   for (const event of events) {
     dayOrder.set(event.date, (dayOrder.get(event.date) ?? 0) + 1);
+    if (!dayTones.has(event.date)) dayTones.set(event.date, event.categorie);
     if (!event.date_fin) continue;
     const date = asDate(event.date);
     date.setDate(date.getDate() + 1);
     for (let day = dateKey(date); day <= event.date_fin; day = dateKey(date)) {
       dayOrder.set(day, (dayOrder.get(day) ?? 0) + 1);
+      if (!dayTones.has(day)) dayTones.set(day, event.categorie);
       date.setDate(date.getDate() + 1);
     }
   }
@@ -75,8 +78,10 @@ function node(tag, className = "", text = "") {
 function readState() {
   const params = new URLSearchParams(location.hash.slice(1));
   selectAgenda(params.get("agenda") ?? "");
-  const month = params.get("mois") ?? "";
-  const day = params.get("jour") ?? "";
+  const orderedDays = !location.hash && !dayOrder.has(today) ? [...dayOrder.keys()].sort() : [];
+  const initialDay = location.hash ? "" : orderedDays.find(day => day >= today) ?? orderedDays.at(-1) ?? today;
+  const month = params.get("mois") ?? initialDay.slice(0, 7);
+  const day = params.get("jour") ?? initialDay;
   const category = params.get("categorie") ?? "";
   return {
     month: /^\d{4}-(0[1-9]|1[0-2])$/.test(month) ? month : defaultMonth,
@@ -120,8 +125,10 @@ function renderCalendar() {
   const dayCount = new Date(monthDate.getFullYear(), monthDate.getMonth() + 1, 0).getDate();
   const offset = (monthDate.getDay() + 6) % 7;
   let counts = dayOrder;
+  let tones = dayTones;
   if (agenda === personalAgendaId) {
     counts = new Map();
+    tones = new Map();
     for (const event of events) {
       const start = event.date.slice(0, 7), end = (event.date_fin || event.date).slice(0, 7);
       if (start > state.month || end < state.month || !inPersonalAgenda(event)) continue;
@@ -130,6 +137,7 @@ function renderCalendar() {
       for (let day = first; day <= last; day++) {
         const key = `${state.month}-${pad(day)}`;
         counts.set(key, (counts.get(key) ?? 0) + 1);
+        if (!tones.has(key)) tones.set(key, event.categorie);
       }
     }
   }
@@ -144,7 +152,10 @@ function renderCalendar() {
     button.setAttribute("aria-label", `${dateFormat.format(asDate(key))}, ${countLabel(count)}`);
     button.setAttribute("aria-pressed", String(key === state.day));
     if (key === today) button.setAttribute("aria-current", "date");
-    if (count) button.dataset.hasEvents = "";
+    if (count) {
+      button.dataset.hasEvents = "";
+      button.dataset.category = tones.get(key);
+    }
     cells.push(button);
   }
   ui.calendar.replaceChildren(...cells);
@@ -167,6 +178,8 @@ function externalLink(href, text = "") {
 
 function renderEvent(event, suggestion = false) {
   const card = node("article", "event-card");
+  card.dataset.category = event.categorie;
+  card.dataset.topic = event.sous_categorie;
   const label = node("span", "label", `${event.categorie} · ${event.sous_categorie}`);
   label.dataset.category = event.categorie;
   card.append(label, node("h4", "", event.nom));
@@ -262,6 +275,7 @@ function render() {
   replaceOptions(ui.subcategory, subcategories.map(value => [value, value]),
     state.subcategory, "Toutes les sous-catégories");
   if (ui.search.value !== state.query) ui.search.value = state.query;
+  if (state.query) ui.search.hidden = false;
   renderCalendar();
 
   const query = fold(state.query);
@@ -296,6 +310,7 @@ function render() {
   ui.period.textContent = query ? "Résultats de recherche" : state.day ?
     dateFormat.format(asDate(state.day)) : monthFormat.format(asDate(`${state.month}-01`));
   ui.count.textContent = countLabel(count);
+  ui.events.dataset.view = state.day ? "day" : "month";
   ui["view-day"].setAttribute("aria-pressed", String(Boolean(state.day)));
   ui["view-month"].setAttribute("aria-pressed", String(!state.day));
   ui.events.replaceChildren();
@@ -377,7 +392,6 @@ for (const [button, step] of [[ui.previous, -1], [ui.next, 1]]) {
   });
 }
 ui.month.addEventListener("change", () => showMonth(ui.month.value));
-ui["whole-month"].addEventListener("click", () => showMonth(state.month));
 ui.today.addEventListener("click", () => showDay(today));
 ui["view-month"].addEventListener("click", () => showMonth(state.month));
 ui["view-day"].addEventListener("click", () => showDay(state.day || (state.month === currentMonth ? today :
@@ -385,10 +399,10 @@ ui["view-day"].addEventListener("click", () => showDay(state.day || (state.month
 ui["previous-page"].addEventListener("click", () => turnPage(-1));
 ui["next-page"].addEventListener("click", () => turnPage(1));
 let swipeStart;
-ui["agenda-cover"].addEventListener("touchstart", event => {
+ui["period-header"].addEventListener("touchstart", event => {
   swipeStart = event.touches.length === 1 ? event.touches[0] : null;
 }, {passive: true});
-ui["agenda-cover"].addEventListener("touchend", event => {
+ui["period-header"].addEventListener("touchend", event => {
   if (!swipeStart) return;
   const {clientX, clientY} = event.changedTouches[0];
   const dx = clientX - swipeStart.clientX, dy = clientY - swipeStart.clientY;
@@ -426,9 +440,42 @@ ui.subcategory.addEventListener("change", () => update({subcategory: ui.subcateg
 ui.search.addEventListener("input", () => update({query: ui.search.value}, true));
 
 function restore() {
+  if (document.getElementById("agenda-app").hidden) return;
   state = readState();
   render();
 }
 window.addEventListener("popstate", restore);
 window.addEventListener("hashchange", restore);
-restore();
+
+const app = document.getElementById("agenda-app");
+const loginScreen = document.getElementById("login-screen");
+const previewLogin = document.getElementById("preview-login");
+
+function showPreview(active) {
+  app.hidden = !active;
+  loginScreen.hidden = active;
+  if (active) restore();
+}
+
+previewLogin.addEventListener("click", () => {
+  try { window.sessionStorage.setItem("agenda.preview", "active"); } catch {}
+  showPreview(true);
+  document.getElementById("month").focus();
+});
+document.getElementById("preview-logout").addEventListener("click", () => {
+  try { window.sessionStorage.removeItem("agenda.preview"); } catch {}
+  personal?.close();
+  showPreview(false);
+  previewLogin.focus();
+});
+document.getElementById("nav-calendar").addEventListener("click", () => {
+  if (!state.query) ui.search.hidden = true;
+  ui.month.focus();
+});
+document.getElementById("nav-search").addEventListener("click", () => {
+  ui.search.hidden = false;
+  ui.search.focus();
+});
+let previewActive = false;
+try { previewActive = window.sessionStorage.getItem("agenda.preview") === "active"; } catch {}
+showPreview(previewActive);

@@ -37,7 +37,7 @@ function createAgendaProfile(catalog, onSave) {
     } catch {
       saveError = true;
     }
-    edit.textContent = "Mon profil";
+    edit.setAttribute("aria-label", "Mon profil");
   }
 
   function checkbox(label, key) {
@@ -81,7 +81,7 @@ function createAgendaProfile(catalog, onSave) {
     dialog.showModal();
   }
 
-  edit.textContent = preferences ? "Mon profil" : "Créer mon profil";
+  edit.setAttribute("aria-label", preferences ? "Mon profil" : "Créer mon profil");
   edit.addEventListener("click", open);
   get("close-profile").addEventListener("click", () => dialog.close());
   locate.addEventListener("click", () => {
@@ -133,6 +133,7 @@ function createAgendaProfile(catalog, onSave) {
     get location() { return preferences?.location; },
     get radius() { return preferences?.radius; },
     open,
+    close() { if (dialog.open) dialog.close(); },
     matches(event) {
       return themes.has(preferenceKey(event.categorie)) || themes.has(preferenceKey(event.categorie, topicName(event)));
     },

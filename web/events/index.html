@@ -4,30 +4,36 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Agenda des événements</title>
-  <link rel="stylesheet" href="agenda.css?v=58f45149f8b8">
+  <link rel="stylesheet" href="agenda.css?v=4ee916e7f112">
   <script src="events.js?v=1033a38dc716" defer></script>
   <script src="agendas.js?v=2e4495ad8685" defer></script>
   <script src="world.js?v=9926335a7394" defer></script>
   <script src="day-map.js?v=c03d2f20d20e" defer></script>
-  <script src="profile.js?v=e09d8f285c00" defer></script>
-  <script src="agenda.js?v=0a2e59647d20" defer></script>
+  <script src="profile.js?v=c33d6cbdb957" defer></script>
+  <script src="agenda.js?v=159d51d26225" defer></script>
 </head>
 <body>
+  <div class="phone">
+  <section id="login-screen" class="login-screen" aria-labelledby="login-title">
+    <h1 id="login-title">Agenda<span>.</span></h1>
+    <div class="login-card">
+      <h2 id="login-heading" tabindex="-1">Ton agenda, à ta façon</h2>
+      <button type="button" id="preview-login" class="primary-action">Se connecter en démo</button>
+      <p>Cette maquette s’ouvre sans identifiants.</p>
+    </div>
+  </section>
+  <div id="agenda-app" hidden>
   <header class="masthead">
     <div class="page masthead-inner">
       <div>
         <h1><a href="index.html" aria-label="Agenda, accueil">Agenda<span>.</span></a></h1>
         <p id="agenda-total" class="agenda-total" hidden></p>
       </div>
-      <div class="masthead-actions">
-        <a class="download" href="events.csv?v=01cad472a065" download>Télécharger le CSV complet <span aria-hidden="true">↓</span></a>
-        <button type="button" id="edit-profile">Créer mon profil</button>
-      </div>
+      <button type="button" id="preview-logout">Quitter la démo</button>
     </div>
   </header>
   <main class="page layout">
-    <aside class="sidebar" aria-label="Calendrier et filtres">
-      <section class="panel calendar-panel" aria-label="Calendrier">
+    <section class="calendar-panel" id="calendar-panel" aria-label="Calendrier">
         <div class="month-nav">
           <button type="button" id="previous" aria-label="Mois précédent">‹</button>
           <select id="month" aria-label="Mois affiché"></select>
@@ -38,39 +44,38 @@
         </div>
         <div id="calendar" class="calendar"></div>
         <div class="calendar-actions">
-          <button type="button" id="whole-month">Tout le mois</button>
           <button type="button" id="today">Aujourd’hui</button>
+          <div class="period-switch" role="group" aria-label="Format de l’agenda">
+            <button type="button" id="view-day" aria-pressed="false">Jour</button>
+            <button type="button" id="view-month" aria-pressed="true">Mois</button>
+          </div>
         </div>
-      </section>
-      <section class="panel filters" aria-label="Filtres">
+    </section>
+    <details class="panel agenda-filters">
+      <summary>Agendas et filtres</summary>
+      <div class="filters">
         <label for="agenda-type">Agenda</label>
         <select id="agenda-type"><option value="">Tous les événements</option></select>
         <label for="category">Catégorie</label>
         <select id="category"><option value="">Toutes les catégories</option></select>
         <label for="subcategory">Sous-catégorie</label>
         <select id="subcategory"><option value="">Toutes les sous-catégories</option></select>
-      </section>
-    </aside>
+      </div>
+    </details>
     <section class="agenda" aria-labelledby="period">
-      <div class="agenda-cover" id="agenda-cover">
-        <div class="cover-controls">
-          <div class="period-switch" role="group" aria-label="Format de l’agenda">
-            <button type="button" id="view-day" aria-pressed="false">Jour</button>
-            <button type="button" id="view-month" aria-pressed="true">Mois</button>
-          </div>
-          <div class="period-switch" role="group" aria-label="Feuilleter l’agenda">
-            <button type="button" id="previous-page" aria-label="Page précédente">‹</button>
-            <button type="button" id="next-page" aria-label="Page suivante">›</button>
-          </div>
-        </div>
+      <div class="period-header" id="period-header">
         <div class="agenda-heading">
           <h2 id="period" tabindex="-1"></h2>
           <p id="count" role="status"></p>
         </div>
+        <div class="period-switch" role="group" aria-label="Feuilleter l’agenda">
+          <button type="button" id="previous-page" aria-label="Page précédente">‹</button>
+          <button type="button" id="next-page" aria-label="Page suivante">›</button>
+        </div>
       </div>
       <div class="agenda-tools">
         <label class="sr-only" for="search">Rechercher dans cet agenda</label>
-        <input id="search" type="search" placeholder="Rechercher dans cet agenda">
+        <input id="search" type="search" placeholder="Rechercher dans cet agenda" hidden>
         <button type="button" id="show-day-map" hidden>Voir la carte du jour</button>
         <button type="button" id="nearby-only" aria-pressed="false" hidden>Près de moi</button>
         <button type="button" id="show-dismissed" aria-pressed="false" hidden>Événements écartés</button>
@@ -103,6 +108,11 @@
       </div>
     </section>
   </main>
+  <nav class="phone-nav" aria-label="Navigation de l’agenda">
+    <button type="button" id="nav-calendar">Calendrier</button>
+    <button type="button" id="nav-search">Rechercher</button>
+    <button type="button" id="edit-profile">Profil</button>
+  </nav>
   <dialog id="profile-dialog" aria-labelledby="profile-title">
     <form id="profile-form">
       <h2 id="profile-title">Mes centres d’intérêt</h2>
@@ -121,10 +131,13 @@
       <div id="profile-themes"></div>
       <p id="profile-error" role="status"></p>
       <div class="dialog-actions">
+        <a class="download" href="events.csv?v=01cad472a065" download>Télécharger le CSV</a>
         <button type="button" id="close-profile">Annuler</button>
         <button type="submit" class="primary-action">Enregistrer</button>
       </div>
     </form>
   </dialog>
+  </div>
+  </div>
 </body>
 </html>
