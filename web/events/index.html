@@ -6,7 +6,8 @@
   <title>Agenda des événements</title>
   <link rel="stylesheet" href="agenda.css?v=7f3e98173fc7">
   <script src="events.js?v=d6266c2f0800" defer></script>
-  <script src="agenda.js?v=21ed38aee7f4" defer></script>
+  <script src="agendas.js?v=54224ce032d0" defer></script>
+  <script src="agenda.js?v=643acbbc8cda" defer></script>
 </head>
 <body>
   <header class="masthead">
@@ -15,7 +16,7 @@
         <h1>Agenda<span>.</span></h1>
         <p id="agenda-total" class="agenda-total" hidden></p>
       </div>
-      <a class="download" href="events.csv?v=286b3f4e93db" download>Télécharger le CSV <span aria-hidden="true">↓</span></a>
+      <a class="download" href="events.csv?v=286b3f4e93db" download>Télécharger le CSV complet <span aria-hidden="true">↓</span></a>
     </div>
   </header>
   <main class="page layout">
@@ -36,6 +37,8 @@
         </div>
       </section>
       <section class="panel filters" aria-label="Filtres">
+        <label for="agenda-type">Agenda</label>
+        <select id="agenda-type"><option value="">Tous les événements</option></select>
         <label for="category">Catégorie</label>
         <select id="category"><option value="">Toutes les catégories</option></select>
         <label for="subcategory">Sous-catégorie</label>
@@ -43,8 +46,8 @@
       </section>
     </aside>
     <section class="agenda" aria-labelledby="period">
-      <label class="sr-only" for="search">Rechercher dans tous les événements</label>
-      <input id="search" type="search" placeholder="Rechercher dans tous les événements">
+      <label class="sr-only" for="search">Rechercher dans cet agenda</label>
+      <input id="search" type="search" placeholder="Rechercher dans cet agenda">
       <div class="agenda-heading">
         <h2 id="period"></h2>
         <p id="count" role="status"></p>

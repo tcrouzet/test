@@ -1,11 +1,9 @@
 "use strict";
 
-const events = window.agendaEvents ?? [];
-events.sort((a, b) => a.date.localeCompare(b.date) ||
-  (a.heure || "99:99").localeCompare(b.heure || "99:99") || a.nom.localeCompare(b.nom, "fr"));
+const profiles = window.agendaProfiles ?? {};
 
 const ui = Object.fromEntries(
-  ["previous", "month", "next", "calendar", "whole-month", "today", "category",
+  ["previous", "month", "next", "calendar", "whole-month", "today", "agenda-type", "category",
     "subcategory", "search", "period", "count", "events", "agenda-total"].map(id => [id, document.getElementById(id)])
 );
 const monthFormat = new Intl.DateTimeFormat("fr-FR", {month: "long", year: "numeric"});
@@ -18,23 +16,37 @@ const dateKey = date => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad
 const asDate = key => new Date(`${key}T12:00:00`);
 const today = dateKey(new Date());
 const currentMonth = today.slice(0, 7);
-const months = new Set(events.map(event => event.date.slice(0, 7)));
-const defaultMonth = months.has(currentMonth) ? currentMonth :
-  (events.find(event => event.date >= today) ?? events.at(-1))?.date.slice(0, 7) ?? currentMonth;
 const unique = values => [...new Set(values)].sort((a, b) => a.localeCompare(b, "fr"));
-const categories = unique(events.map(event => event.categorie));
 const fold = text => text.toLocaleLowerCase("fr").normalize("NFD").replace(/\p{M}/gu, "")
   .replace(/[^\p{L}\p{N}]+/gu, " ").trim();
-const searchText = events.map(event => fold(
-  [event.nom, event.categorie, event.sous_categorie, event.lieu].join(" ")
-));
-const dayOrder = new Map();
-for (const event of events) dayOrder.set(event.date, (dayOrder.get(event.date) ?? 0) + 1);
-if (window.agendaEvents) {
+let agenda, events, months, defaultMonth, categories, searchText, dayOrder, state;
+
+function selectAgenda(id) {
+  const next = Object.hasOwn(profiles, id) ? id : "";
+  if (next === agenda) return;
+  agenda = next;
+  events = [...(profiles[agenda]?.events ?? window.agendaEvents ?? [])].sort((a, b) =>
+    a.date.localeCompare(b.date) || (a.heure || "99:99").localeCompare(b.heure || "99:99") ||
+    a.nom.localeCompare(b.nom, "fr"));
+  dayOrder = new Map();
+  for (const event of events) {
+    dayOrder.set(event.date, (dayOrder.get(event.date) ?? 0) + 1);
+    if (!event.date_fin) continue;
+    const date = asDate(event.date);
+    date.setDate(date.getDate() + 1);
+    for (let day = dateKey(date); day <= event.date_fin; day = dateKey(date)) {
+      dayOrder.set(day, (dayOrder.get(day) ?? 0) + 1);
+      date.setDate(date.getDate() + 1);
+    }
+  }
+  months = [...new Set([...dayOrder.keys()].map(day => day.slice(0, 7)))].sort();
+  defaultMonth = months.find(month => month >= currentMonth) ?? months.at(-1) ?? currentMonth;
+  categories = unique(events.map(event => event.categorie));
+  searchText = events.map(event => fold([event.nom, event.categorie, event.sous_categorie, event.lieu].join(" ")));
+  ui["agenda-type"].value = agenda;
   ui["agenda-total"].textContent = `${countLabel(events.length)} au programme`;
-  ui["agenda-total"].hidden = false;
+  ui["agenda-total"].hidden = !window.agendaEvents && !agenda;
 }
-let state;
 
 function node(tag, className = "", text = "") {
   const element = document.createElement(tag);
@@ -45,6 +57,7 @@ function node(tag, className = "", text = "") {
 
 function readState() {
   const params = new URLSearchParams(location.hash.slice(1));
+  selectAgenda(params.get("agenda") ?? "");
   const month = params.get("mois") ?? "";
   const day = params.get("jour") ?? "";
   const category = params.get("categorie") ?? "";
@@ -62,7 +75,7 @@ function update(changes, replace = false) {
   state = {...state, ...changes};
   const params = new URLSearchParams({mois: state.month});
   for (const [key, value] of Object.entries({
-    jour: state.day, categorie: state.category, "sous-categorie": state.subcategory, q: state.query
+    agenda, jour: state.day, categorie: state.category, "sous-categorie": state.subcategory, q: state.query
   })) {
     if (value) params.set(key, value);
   }
@@ -108,6 +121,10 @@ function renderEvent(event) {
   card.append(label, node("h4", "", event.nom));
   const meta = [event.heure, event.lieu].filter(Boolean).join(" · ");
   if (meta) card.append(node("p", "event-meta", meta));
+  if (event.date_fin && event.date_fin !== event.date) {
+    const dates = dateFormat.formatRange(asDate(event.date), asDate(event.date_fin));
+    card.append(node("p", "event-meta", dates));
+  }
 
   const details = node("details");
   const links = node("ul");
@@ -146,15 +163,18 @@ function render() {
   renderCalendar();
 
   const query = fold(state.query);
+  const firstDay = state.day || `${state.month}-01`;
+  const lastDay = state.day || `${state.month}-31`;
   const groups = new Map();
   let count = 0;
   events.forEach((event, index) => {
     if (state.category && event.categorie !== state.category) return;
     if (state.subcategory && event.sous_categorie !== state.subcategory) return;
     if (query ? !query.split(" ").every(part => searchText[index].includes(part)) :
-      (state.day ? event.date !== state.day : !event.date.startsWith(state.month))) return;
-    if (!groups.has(event.date)) groups.set(event.date, []);
-    groups.get(event.date).push(event);
+      (event.date > lastDay || (event.date_fin || event.date) < firstDay)) return;
+    const day = !query && event.date < firstDay ? firstDay : event.date;
+    if (!groups.has(day)) groups.set(day, []);
+    groups.get(day).push(event);
     count++;
   });
   ui.period.textContent = query ? "Résultats de recherche" : state.day ?
@@ -206,6 +226,12 @@ ui.calendar.addEventListener("click", event => {
   document.getElementById(`day-${day}`).focus();
 });
 ui.category.addEventListener("change", () => update({category: ui.category.value, subcategory: ""}));
+replaceOptions(ui["agenda-type"], Object.entries(profiles).map(([id, profile]) => [id, profile.titre]),
+  "", "Tous les événements");
+ui["agenda-type"].addEventListener("change", () => {
+  selectAgenda(ui["agenda-type"].value);
+  update({month: defaultMonth, day: "", category: "", subcategory: "", query: ""});
+});
 ui.subcategory.addEventListener("change", () => update({subcategory: ui.subcategory.value}));
 ui.search.addEventListener("input", () => update({query: ui.search.value}, true));
 
