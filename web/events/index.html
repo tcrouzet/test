@@ -4,12 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Agenda des événements</title>
-  <link rel="stylesheet" href="agenda.css?v=83ff1fd5f582">
+  <link rel="stylesheet" href="agenda.css?v=58f45149f8b8">
   <script src="events.js?v=1033a38dc716" defer></script>
   <script src="agendas.js?v=2e4495ad8685" defer></script>
   <script src="world.js?v=9926335a7394" defer></script>
   <script src="day-map.js?v=c03d2f20d20e" defer></script>
-  <script src="agenda.js?v=6c49c4c7aba5" defer></script>
+  <script src="profile.js?v=e09d8f285c00" defer></script>
+  <script src="agenda.js?v=0a2e59647d20" defer></script>
 </head>
 <body>
   <header class="masthead">
@@ -18,7 +19,10 @@
         <h1><a href="index.html" aria-label="Agenda, accueil">Agenda<span>.</span></a></h1>
         <p id="agenda-total" class="agenda-total" hidden></p>
       </div>
-      <a class="download" href="events.csv?v=01cad472a065" download>Télécharger le CSV complet <span aria-hidden="true">↓</span></a>
+      <div class="masthead-actions">
+        <a class="download" href="events.csv?v=01cad472a065" download>Télécharger le CSV complet <span aria-hidden="true">↓</span></a>
+        <button type="button" id="edit-profile">Créer mon profil</button>
+      </div>
     </div>
   </header>
   <main class="page layout">
@@ -48,13 +52,34 @@
       </section>
     </aside>
     <section class="agenda" aria-labelledby="period">
-      <label class="sr-only" for="search">Rechercher dans cet agenda</label>
-      <input id="search" type="search" placeholder="Rechercher dans cet agenda">
-      <div class="agenda-heading">
-        <h2 id="period"></h2>
-        <p id="count" role="status"></p>
-        <button type="button" id="show-day-map" hidden>Voir la carte du jour</button>
+      <div class="agenda-cover" id="agenda-cover">
+        <div class="cover-controls">
+          <div class="period-switch" role="group" aria-label="Format de l’agenda">
+            <button type="button" id="view-day" aria-pressed="false">Jour</button>
+            <button type="button" id="view-month" aria-pressed="true">Mois</button>
+          </div>
+          <div class="period-switch" role="group" aria-label="Feuilleter l’agenda">
+            <button type="button" id="previous-page" aria-label="Page précédente">‹</button>
+            <button type="button" id="next-page" aria-label="Page suivante">›</button>
+          </div>
+        </div>
+        <div class="agenda-heading">
+          <h2 id="period" tabindex="-1"></h2>
+          <p id="count" role="status"></p>
+        </div>
       </div>
+      <div class="agenda-tools">
+        <label class="sr-only" for="search">Rechercher dans cet agenda</label>
+        <input id="search" type="search" placeholder="Rechercher dans cet agenda">
+        <button type="button" id="show-day-map" hidden>Voir la carte du jour</button>
+        <button type="button" id="nearby-only" aria-pressed="false" hidden>Près de moi</button>
+        <button type="button" id="show-dismissed" aria-pressed="false" hidden>Événements écartés</button>
+      </div>
+      <p id="choice-status" class="choice-status" role="status"></p>
+      <section id="suggestions" class="suggestions" aria-labelledby="suggestions-title" hidden>
+        <h3 id="suggestions-title">À découvrir</h3>
+        <div class="day-cards" id="suggestion-cards"></div>
+      </section>
       <div id="events"></div>
       <noscript>Activez JavaScript pour consulter l’agenda.</noscript>
     </section>
@@ -78,5 +103,28 @@
       </div>
     </section>
   </main>
+  <dialog id="profile-dialog" aria-labelledby="profile-title">
+    <form id="profile-form">
+      <h2 id="profile-title">Mes centres d’intérêt</h2>
+      <p id="profile-note">Choisis des thèmes entiers ou les sous-thèmes qui t’intéressent. Tes choix sont enregistrés dans ce navigateur.</p>
+      <fieldset class="profile-location">
+        <legend>Où veux-tu aller ?</legend>
+        <label for="profile-city">Ville ou position</label>
+        <div class="location-controls">
+          <input id="profile-city" list="profile-cities" placeholder="Choisir une ville" autocomplete="off">
+          <button type="button" id="locate-profile">Utiliser ma position</button>
+        </div>
+        <datalist id="profile-cities"></datalist>
+        <label for="profile-radius">Rayon maximum en kilomètres</label>
+        <input id="profile-radius" type="number" min="1" max="20000" value="50" required>
+      </fieldset>
+      <div id="profile-themes"></div>
+      <p id="profile-error" role="status"></p>
+      <div class="dialog-actions">
+        <button type="button" id="close-profile">Annuler</button>
+        <button type="submit" class="primary-action">Enregistrer</button>
+      </div>
+    </form>
+  </dialog>
 </body>
 </html>
