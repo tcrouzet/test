@@ -4,12 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Agenda des événements</title>
-  <link rel="stylesheet" href="agenda.css?v=ca81b8432ed4">
+  <link rel="stylesheet" href="agenda.css?v=9257c0e4c915">
   <script src="events.js?v=1033a38dc716" defer></script>
   <script src="agendas.js?v=2e4495ad8685" defer></script>
   <script src="world.js?v=9926335a7394" defer></script>
   <script src="day-map.js?v=c03d2f20d20e" defer></script>
-  <script src="profile.js?v=638fddc803a7" defer></script>
+  <script src="profile.js?v=e5bb4dd66558" defer></script>
   <script src="agenda.js?v=53fb9c5013d6" defer></script>
 </head>
 <body>
@@ -23,9 +23,9 @@
       <input id="login-name" autocomplete="off" required minlength="2" maxlength="32">
       <label for="login-code">Code de démo</label>
       <input id="login-code" type="password" inputmode="numeric" autocomplete="off" pattern="[0-9]{4,8}" placeholder="4 à 8 chiffres" required>
-      <p id="login-error" role="status"></p>
-      <button type="submit" id="login-sign-in" class="primary-action">Se connecter</button>
-      <button type="submit" id="login-create">Créer un profil</button>
+      <p id="login-error" role="status">Chargement de l’agenda…</p>
+      <button type="submit" id="login-sign-in" class="primary-action" disabled>Se connecter</button>
+      <button type="button" id="login-create" disabled>Créer un profil</button>
     </form>
   </section>
   <div id="agenda-app" hidden>
@@ -123,8 +123,15 @@
   </nav>
   </div>
   <dialog id="profile-dialog" aria-labelledby="profile-title">
-    <form id="profile-form">
+    <form id="profile-form" novalidate>
       <h2 id="profile-title">Mes centres d’intérêt</h2>
+      <fieldset class="profile-location" id="profile-credentials" hidden>
+        <legend>Créer un profil</legend>
+        <label for="profile-name">Pseudo</label>
+        <input id="profile-name" autocomplete="off" minlength="2" maxlength="32">
+        <label for="profile-code">Code de démo</label>
+        <input id="profile-code" type="password" inputmode="numeric" autocomplete="off" placeholder="4 à 8 chiffres">
+      </fieldset>
       <p id="profile-note">Choisis des thèmes entiers ou les sous-thèmes qui t’intéressent. Tes choix sont enregistrés dans ce navigateur.</p>
       <fieldset class="profile-location">
         <legend>Où veux-tu aller ?</legend>
@@ -138,11 +145,13 @@
         <input id="profile-radius" type="number" min="1" max="20000" value="50" required>
       </fieldset>
       <div id="profile-themes"></div>
-      <p id="profile-error" role="status"></p>
-      <div class="dialog-actions">
-        <a class="download" href="events.csv?v=01cad472a065" download>Télécharger le CSV</a>
-        <button type="button" id="close-profile">Annuler</button>
-        <button type="submit" class="primary-action">Enregistrer</button>
+      <div class="profile-footer">
+        <p id="profile-error" role="status"></p>
+        <div class="dialog-actions">
+          <a class="download" href="events.csv?v=01cad472a065" download>Télécharger le CSV</a>
+          <button type="button" id="close-profile">Annuler</button>
+          <button type="submit" id="save-profile" class="primary-action">Enregistrer</button>
+        </div>
       </div>
     </form>
   </dialog>

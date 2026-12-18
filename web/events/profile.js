@@ -18,8 +18,9 @@ function createAgendaProfile(catalog, onSave) {
   const get = id => document.getElementById(id);
   const dialog = get("profile-dialog"), form = get("profile-form"), edit = get("edit-profile");
   const note = get("profile-error"), city = get("profile-city"), radius = get("profile-radius");
-  const locate = get("locate-profile");
-  let preferences, saveToAccount, submitEnrollment, checkboxes = [], draftLocation, cities, saveError = false;
+  const locate = get("locate-profile"), saveProfile = get("save-profile");
+  const credentials = get("profile-credentials"), name = get("profile-name"), code = get("profile-code");
+  let preferences, saveToAccount, submitEnrollment, checkboxes = [], draftLocation, cities, cityNames, saveError = false;
   let dialogVersion = 0;
   let themes = new Set();
 
@@ -51,19 +52,32 @@ function createAgendaProfile(catalog, onSave) {
     return entry;
   }
 
-  function open(enroll = null) {
+  function open(enroll = null, suggestedName = "") {
     dialogVersion++;
     locate.disabled = false;
+    saveProfile.disabled = false;
+    saveProfile.textContent = enroll ? "Créer le profil" : "Enregistrer";
     submitEnrollment = enroll;
+    credentials.hidden = !enroll;
+    name.value = suggestedName;
+    code.value = "";
     if (!cities) {
       cities = new Map();
+      cityNames = new Map();
+      const samples = new Map();
       for (const {lieu, geolocalisation: geo} of catalog) {
         if (!lieu || !Number.isFinite(geo?.latitude) || !Number.isFinite(geo?.longitude)) continue;
         const postal = geo.adresse?.match(/\b\d{5}\b/)?.[0];
         const label = postal ? `${lieu} · ${postal}` : lieu;
-        if (!cities.has(label)) cities.set(label, {label, latitude: geo.latitude, longitude: geo.longitude});
+        const key = fold(label);
+        if (!cities.has(key)) cities.set(key, {label, latitude: geo.latitude, longitude: geo.longitude});
+        const count = (samples.get(key) ?? 0) + 1;
+        samples.set(key, count);
+        const cityKey = fold(lieu);
+        if (count > (cityNames.get(cityKey)?.count ?? 0)) cityNames.set(cityKey, {key, count});
       }
-      get("profile-cities").replaceChildren(...unique(cities.keys()).map(label => new Option(label, label)));
+      const labels = unique([...cities.values()].map(location => location.label));
+      get("profile-cities").replaceChildren(...labels.map(label => new Option(label, label)));
     }
     checkboxes = [];
     const groups = node("div", "theme-groups");
@@ -86,6 +100,7 @@ function createAgendaProfile(catalog, onSave) {
 
   edit.addEventListener("click", () => open());
   get("close-profile").addEventListener("click", () => dialog.close());
+  dialog.addEventListener("close", () => { code.value = ""; });
   locate.addEventListener("click", () => {
     const geolocation = window.navigator?.geolocation;
     if (!geolocation) {
@@ -107,12 +122,22 @@ function createAgendaProfile(catalog, onSave) {
     }, () => {
       if (!dialog.open || requestVersion !== dialogVersion) return;
       locate.disabled = false;
-      note.textContent = "Position indisponible. Choisis une ville dans la liste.";
+      note.textContent = "Position indisponible. Saisis une ville.";
     }, {timeout: 10000});
   });
 
-  form.addEventListener("submit", event => {
+  form.addEventListener("submit", async event => {
     event.preventDefault();
+    if (saveProfile.disabled) return;
+    let login;
+    if (submitEnrollment) {
+      login = demoCredentials(name.value, code.value);
+      if (!login) {
+        note.textContent = "Choisis un pseudo de 2 à 32 caractères et un code de 4 à 8 chiffres.";
+        (name.value.trim().length < 2 ? name : code).focus();
+        return;
+      }
+    }
     const selected = checkboxes.filter(input => input.checked).map(input => input.value);
     if (!selected.length) {
       note.textContent = "Choisis au moins un thème ou sous-thème.";
@@ -120,9 +145,10 @@ function createAgendaProfile(catalog, onSave) {
       return;
     }
     const address = city.value.trim();
-    const location = address === draftLocation?.label ? draftLocation : cities.get(address);
+    const key = fold(address);
+    const location = address === draftLocation?.label ? draftLocation : cities.get(key) ?? cities.get(cityNames.get(key)?.key);
     if (!location) {
-      note.textContent = "Sélectionne une ville dans la liste ou utilise ta position.";
+      note.textContent = "Saisis une ville connue de l’agenda ou utilise ta position.";
       city.focus();
       return;
     }
@@ -134,10 +160,16 @@ function createAgendaProfile(catalog, onSave) {
     }
     const value = {themes: selected, location, radius: kilometers, choices: preferences?.choices ?? {}};
     if (submitEnrollment) {
+      saveProfile.disabled = true;
+      note.textContent = "Enregistrement du profil…";
+      const version = dialogVersion;
+      const isCurrent = () => dialog.open && version === dialogVersion;
       try {
-        submitEnrollment(value);
+        await submitEnrollment(value, login, isCurrent);
       } catch (error) {
-        note.textContent = error.message;
+        if (isCurrent()) note.textContent = error.message;
+      } finally {
+        if (isCurrent()) saveProfile.disabled = false;
       }
       return;
     }
@@ -171,6 +203,11 @@ function createAgendaProfile(catalog, onSave) {
   };
 }
 
+function demoCredentials(name, pin) {
+  const id = name.trim().normalize("NFC").toLocaleLowerCase("fr");
+  return id.length >= 2 && id.length <= 32 && /^\d{4,8}$/.test(pin) ? {id, pin} : null;
+}
+
 async function demoCodeVerifier(code, salt) {
   const key = await window.crypto.subtle.importKey("raw", new TextEncoder().encode(code), "PBKDF2", false, ["deriveBits"]);
   const bits = await window.crypto.subtle.deriveBits({
@@ -185,7 +222,13 @@ function initDemoLogin(personal, onSession) {
   const login = get("login-sign-in"), create = get("login-create"), error = get("login-error");
   const accountKey = id => `agenda.account.${id}`;
   const sessionKey = "agenda.session";
-  const load = id => JSON.parse(window.localStorage.getItem(accountKey(id)));
+  const load = id => {
+    try {
+      return JSON.parse(window.localStorage.getItem(accountKey(id)));
+    } catch {
+      throw new Error("Le navigateur ne permet pas d’accéder aux profils enregistrés.");
+    }
+  };
   const save = (id, account) => window.localStorage.setItem(accountKey(id), JSON.stringify(account));
 
   function connect(id, account) {
@@ -195,36 +238,39 @@ function initDemoLogin(personal, onSession) {
     onSession(true);
   }
 
+  create.addEventListener("click", () => {
+    error.textContent = "";
+    personal.enroll(async (preferences, {id, pin}, isCurrent) => {
+      if (!window.crypto?.subtle) throw new Error("Ouvre la version HTTPS du site pour enregistrer ton code de démo.");
+      if (load(id)) throw new Error("Ce pseudo existe déjà dans ce navigateur. Connecte-toi avec ton code.");
+      const salt = Array.from(window.crypto.getRandomValues(new Uint8Array(16)));
+      const verifier = await demoCodeVerifier(pin, salt);
+      if (!isCurrent()) return;
+      if (load(id)) throw new Error("Ce pseudo existe déjà dans ce navigateur. Connecte-toi avec ton code.");
+      const newAccount = {salt, verifier, preferences};
+      try { save(id, newAccount); } catch {
+        throw new Error("Le navigateur a refusé l’enregistrement du profil.");
+      }
+      personal.close();
+      code.value = "";
+      connect(id, newAccount);
+    }, name.value);
+  });
+
   form.addEventListener("submit", async event => {
     event.preventDefault();
-    const id = name.value.trim().normalize("NFC").toLocaleLowerCase("fr");
-    const pin = code.value;
+    const credentials = demoCredentials(name.value, code.value);
     error.textContent = "";
-    if (id.length < 2 || id.length > 32 || !/^\d{4,8}$/.test(pin)) {
+    if (!credentials) {
       error.textContent = "Saisis un pseudo et un code de 4 à 8 chiffres.";
       return;
     }
+    const {id, pin} = credentials;
     code.value = "";
     login.disabled = create.disabled = true;
     try {
       const account = load(id);
-      if (event.submitter === create) {
-        if (account) {
-          error.textContent = "Ce pseudo existe déjà dans ce navigateur.";
-          return;
-        }
-        const salt = Array.from(window.crypto.getRandomValues(new Uint8Array(16)));
-        const verifier = await demoCodeVerifier(pin, salt);
-        personal.enroll(preferences => {
-          if (load(id)) throw new Error("Ce pseudo existe déjà dans ce navigateur.");
-          const newAccount = {salt, verifier, preferences};
-          try { save(id, newAccount); } catch {
-            throw new Error("Le navigateur a refusé l’enregistrement du profil.");
-          }
-          personal.close();
-          connect(id, newAccount);
-        });
-      } else if (account && await demoCodeVerifier(pin, account.salt) === account.verifier) {
+      if (account && await demoCodeVerifier(pin, account.salt) === account.verifier) {
         connect(id, account);
       } else {
         error.textContent = "Pseudo ou code incorrect.";
@@ -242,6 +288,8 @@ function initDemoLogin(personal, onSession) {
     error.textContent = "";
     code.focus();
   });
+  error.textContent = "";
+  login.disabled = create.disabled = false;
   try {
     const id = window.sessionStorage.getItem(sessionKey);
     const account = id && load(id);
