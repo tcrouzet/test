@@ -6,7 +6,7 @@ const personalAgendaId = "mon-agenda";
 const ui = Object.fromEntries(
   ["previous", "month", "next", "calendar", "today", "agenda-type", "category",
     "subcategory", "search", "period", "count", "events", "agenda-total", "period-header", "view-day", "view-month",
-    "previous-page", "next-page", "show-dismissed", "nearby-only", "choice-status", "suggestions", "suggestion-cards",
+    "previous-page", "next-page", "show-dismissed", "choice-status", "suggestions", "suggestion-cards",
     "agenda-mode", "nav-calendar", "nav-favorites"]
     .map(id => [id, document.getElementById(id)])
 );
@@ -24,7 +24,7 @@ const unique = values => [...new Set(values)].sort((a, b) => a.localeCompare(b, 
 const fold = text => text.toLocaleLowerCase("fr").normalize("NFD").replace(/\p{M}/gu, "")
   .replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 let agenda, events, months, defaultMonth, categories, searchText, dayOrder, dayTones, state;
-let showDismissed = false, nearbyOnly = false, favoritesOnly = false;
+let showDismissed = false, favoritesOnly = false;
 const generalEvents = window.agendaEvents ?? [];
 const catalog = typeof eventKey === "function"
   ? [...new Map([...Object.values(profiles).flatMap(profile => profile.events), ...generalEvents]
@@ -115,9 +115,13 @@ function replaceOptions(select, values, selected, title) {
 function inPersonalAgenda(event) {
   const choice = personal.choice(event);
   if (showDismissed) return choice.dismissed;
-  const included = favoritesOnly ? choice.favorite : (choice.marked || choice.favorite || personal.matches(event));
-  return !choice.dismissed && included &&
-    (!nearbyOnly || !personal.location || eventDistance(personal.location, event.geolocalisation) <= personal.radius);
+  if (choice.dismissed) return false;
+  if (favoritesOnly) return choice.favorite;
+  return (choice.marked || choice.favorite || personal.matches(event)) && withinProfileRadius(event);
+}
+
+function withinProfileRadius(event, distance = eventDistance(personal.location, event.geolocalisation)) {
+  return !personal.location || distance <= personal.radius;
 }
 
 function renderCalendar() {
@@ -132,6 +136,8 @@ function renderCalendar() {
     for (const event of events) {
       const start = event.date.slice(0, 7), end = (event.date_fin || event.date).slice(0, 7);
       if (start > state.month || end < state.month) continue;
+      if (state.category && event.categorie !== state.category) continue;
+      if (state.subcategory && event.sous_categorie !== state.subcategory) continue;
       if (agenda === personalAgendaId ? !inPersonalAgenda(event) : personal.choice(event).dismissed) continue;
       const first = Math.max(start === state.month ? Number(event.date.slice(8)) : 1,
         state.month === currentMonth ? Number(today.slice(8)) : 1);
@@ -146,16 +152,19 @@ function renderCalendar() {
   const cells = Array.from({length: offset}, () => node("span"));
   for (let day = 1; day <= dayCount; day++) {
     const key = `${state.month}-${pad(day)}`;
+    if (key < today) {
+      cells.push(node("span"));
+      continue;
+    }
     const count = counts.get(key) ?? 0;
     const button = node("button", "day", numberFormat.format(day));
     button.id = `day-${key}`;
     button.type = "button";
-    button.disabled = key < today;
     button.dataset.day = key;
     button.setAttribute("aria-label", `${dateFormat.format(asDate(key))}, ${countLabel(count)}`);
     button.setAttribute("aria-pressed", String(key === state.day));
     if (key === today) button.setAttribute("aria-current", "date");
-    if (count && !button.disabled) {
+    if (count) {
       button.dataset.hasEvents = "";
       button.dataset.category = tones.get(key);
     }
@@ -288,14 +297,15 @@ function render() {
 
   const query = fold(state.query);
   const isPersonal = agenda === personalAgendaId;
+  const origin = isPersonal && !favoritesOnly && !showDismissed ? personal.location : null;
+  ui["agenda-total"].textContent = origin ? `${origin.label} · ${numberFormat.format(personal.radius)} km` :
+    `${countLabel(events.length)} au programme`;
   ui["show-dismissed"].hidden = !isPersonal;
   ui["show-dismissed"].setAttribute("aria-pressed", String(showDismissed));
-  ui["nearby-only"].hidden = !isPersonal || !personal.location;
-  ui["nearby-only"].setAttribute("aria-pressed", String(nearbyOnly));
   ui["nav-favorites"].setAttribute("aria-pressed", String(favoritesOnly));
   ui["nav-calendar"].setAttribute("aria-pressed", String(!favoritesOnly));
-  ui["agenda-mode"].hidden = !favoritesOnly && !showDismissed;
-  ui["agenda-mode"].textContent = favoritesOnly ? "Coups de cœur" : "Événements effacés";
+  ui["agenda-mode"].hidden = !isPersonal;
+  ui["agenda-mode"].textContent = favoritesOnly ? "Coups de cœur" : showDismissed ? "Événements effacés" : "Mon agenda";
   const firstDay = state.day || (state.month === currentMonth ? today : `${state.month}-01`);
   const lastDay = state.day || `${state.month}-31`;
   const groups = new Map();
@@ -311,7 +321,7 @@ function render() {
       const choice = personal.choice(event);
       const distance = eventDistance(personal.location, event.geolocalisation);
       if (!showDismissed && !favoritesOnly && !choice.dismissed && !choice.marked && !choice.favorite &&
-          !personal.matches(event) && (!personal.location || distance <= personal.radius)) {
+          !personal.matches(event) && withinProfileRadius(event, distance)) {
         suggestions.push({event, distance});
       }
       return;
@@ -327,8 +337,8 @@ function render() {
   ui.events.dataset.view = state.day ? "day" : "month";
   ui["view-day"].setAttribute("aria-pressed", String(Boolean(state.day)));
   ui["view-month"].setAttribute("aria-pressed", String(!state.day));
-  ui.previous.disabled = state.month === currentMonth;
-  ui["previous-page"].disabled = state.day ? state.day === today : state.month === currentMonth;
+  ui.previous.hidden = state.month === currentMonth;
+  ui["previous-page"].hidden = state.day ? state.day === today : state.month === currentMonth;
   ui.events.replaceChildren();
   if (!count) {
     const message = favoritesOnly ? "Aucun coup de cœur pour cette période." :
@@ -369,16 +379,15 @@ function render() {
     section.append(heading, cards);
     ui.events.append(section);
   }
-  dayMap?.show(state.day, dayCards);
   suggestions.sort((a, b) => (a.distance === b.distance ? 0 : a.distance - b.distance));
-  const diverse = [];
-  for (const item of suggestions) {
-    if (!diverse.some(other => other.event.categorie === item.event.categorie)) diverse.push(item);
-    if (diverse.length === 3) break;
-  }
-  const picks = [...new Set([...diverse, ...suggestions.slice(0, 3)])].slice(0, 3);
+  const picks = suggestions.slice(0, 3);
   ui.suggestions.hidden = !picks.length;
-  ui["suggestion-cards"].replaceChildren(...picks.map(({event}) => renderEvent(event, true)));
+  ui["suggestion-cards"].replaceChildren(...picks.map(({event}) => {
+    const card = renderEvent(event, true);
+    if (state.day) dayCards.set(event, card);
+    return card;
+  }));
+  dayMap?.show(state.day, dayCards, origin, personal?.radius);
 }
 
 function showMonth(month) {
@@ -453,11 +462,6 @@ ui["show-dismissed"].addEventListener("click", () => {
   showDismissed = !showDismissed;
   update({});
 });
-ui["nearby-only"].addEventListener("click", () => {
-  nearbyOnly = !nearbyOnly;
-  showDismissed = false;
-  render();
-});
 ui.subcategory.addEventListener("change", () => update({subcategory: ui.subcategory.value}));
 ui.search.addEventListener("input", () => update({query: ui.search.value}, true));
 
@@ -465,7 +469,7 @@ function restore() {
   if (document.getElementById("agenda-app").hidden) return;
   state = readState();
   favoritesOnly = agenda === personalAgendaId && new URLSearchParams(location.hash.slice(1)).get("favoris") === "1";
-  if (favoritesOnly) showDismissed = nearbyOnly = false;
+  if (favoritesOnly) showDismissed = false;
   render();
 }
 window.addEventListener("popstate", restore);
@@ -482,21 +486,22 @@ function showSession(active) {
     restore();
     ui.month.focus();
   } else {
-    showDismissed = nearbyOnly = favoritesOnly = false;
+    showDismissed = favoritesOnly = false;
   }
 }
 
 ui["nav-calendar"].addEventListener("click", () => {
-  if (favoritesOnly || showDismissed) {
+  if (agenda !== personalAgendaId || favoritesOnly || showDismissed) {
     favoritesOnly = showDismissed = false;
-    update({});
+    selectAgenda(personalAgendaId);
+    update({category: "", subcategory: "", query: ""});
   }
   if (!state.query) ui.search.hidden = true;
   ui.month.focus();
 });
 ui["nav-favorites"].addEventListener("click", () => {
   favoritesOnly = true;
-  showDismissed = nearbyOnly = false;
+  showDismissed = false;
   selectAgenda(personalAgendaId);
   update({day: "", category: "", subcategory: "", query: ""});
   ui["period-header"].scrollIntoView({block: "start"});
@@ -506,4 +511,7 @@ document.getElementById("nav-search").addEventListener("click", () => {
   ui.search.focus();
 });
 showSession(false);
-if (personal) initDemoLogin(personal, showSession);
+if (personal) initDemoLogin(personal, active => {
+  if (!active) history.replaceState(null, "", location.pathname + location.search);
+  showSession(active);
+});

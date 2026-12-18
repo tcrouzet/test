@@ -1,7 +1,71 @@
 "use strict";
 
 const preferenceKey = (category, topic = "") => JSON.stringify([category, topic]);
-const topicName = event => /^(cyclisme|vélo)(\b|$)/i.test(event.sous_categorie) ? "Vélo" : event.sous_categorie;
+const interestCatalog = {
+  Culture: {
+    Peinture: /\b(peintures?|peintres?|impressionnisme|impressionnistes?|aquarelles?|toiles de maitres?)\b/,
+    "Littérature et livres": /\b(livres?|litterature|lectures?|romans?|dedicaces?|litteraire|poesie|bd|bande dessinee)\b/,
+    "Musique et concerts": /\b(concerts?|musiques?|recital|jazz|chorale|symphonique)\b/,
+    "Théâtre et humour": /\b(theatre|humour|stand up|improvisation theatrale)\b/,
+    "Danse et opéra": /\b(danse|ballet|opera|operette)\b/,
+    Cinéma: /\b(cinema|cine debat|projection|cinematheque)\b/,
+    "Photographie et arts visuels": /\b(photographie|sculpture|arts? visuels?|gravure|art contemporain)\b/,
+    "Musées et expositions": /\b(musees?|expositions?|impressionnisme|vernissages?|galerie d art)\b/,
+    "Histoire et patrimoine": /\b(histoire|patrimoine|archeologie|monument historique)\b/,
+  },
+  Sport: {
+    Football: /\bfootball\b(?! americain)/,
+    Tennis: /\btennis\b(?! de table)/,
+    Vélo: /\b(velo|cyclisme|cyclistes?|vtt|cyclocross|cyclotourisme)\b/,
+    Rugby: /\brugby\b/,
+    "Basket et sports collectifs": /\b(basket(?: ball)?|volley(?: ball)?|handball|hockey|football americain)\b/,
+    "Athlétisme et course": /\b(athletisme|course sur route|course en montagne|course a pied|cross country|trail|marche athletique|marathon)\b/,
+    "Sports de raquette": /\b(tennis de table|squash|badminton|padel)\b/,
+    "Natation et sports nautiques": /\b(natation|voile|aviron|canoe|kayak|surf|water polo)\b/,
+    "Sports de combat": /\b(judo|boxe|karate|escrime|lutte|taekwondo|mma)\b/,
+    "Sports d’hiver": /\b(ski|patinage|snowboard|biathlon)\b/,
+    "Sports mécaniques": /\b(moto|sports? automobiles?|rallye automobile|formule 1)\b/,
+  },
+  Loisirs: {
+    "Sorties en famille": /\b(en famille|jeune public|sortie familiale|spectacle enfants)\b/,
+    "Jeux et jeux vidéo": /\b(jeux de societe|jeux video|ludotheque|echecs|esport|flechettes)\b/,
+    "Nature et randonnée": /\b(randonnees?|balade nature|marche nordique|observation des oiseaux)\b/,
+    "Ateliers créatifs et bricolage": /\b(atelier creatif|bricolage|diy|origami|creation manuelle|atelier de dessin)\b/,
+    "Fêtes et festivals": /\b(festivals?|carnaval|fete de village|fete foraine|fete de quartier)\b/,
+    "Voyages et découvertes": /\b(voyages?|tourisme|visites? guidees?|decouverte de la ville)\b/,
+    "Brocantes et collections": /\b(brocantes?|vide greniers?|collectionneurs?|marche aux puces)\b/,
+  },
+  "Art de vivre": {
+    "Gastronomie et cuisine": /\b(gastronomie|cuisine|patisserie|food festival|cours de cuisine)\b/,
+    "Vin et dégustations": /\b(oenologie|degustations?|salon du vin|foire aux vins|vignerons?)\b/,
+    "Marchés et terroir": /\b(marches? de producteurs|marche gourmand|terroir|produits locaux|marche artisanal)\b/,
+    "Maison, décoration et design": /\b(decorations?|design|salon de l habitat|architecture interieure|mobilier)\b/,
+    "Jardinage et plantes": /\b(jardinage|botanique|foire aux plantes|jardins? ouverts?|permaculture)\b/,
+    "Mode et artisanat": /\b(mode|artisanat|artisans?|couture|ceramique|metiers d art)\b/,
+    "Bien-être": /\b(bien etre|yoga|meditation|relaxation|sophrologie)\b/,
+  },
+  Société: {
+    "Éducation et formation": /\b(education|formations?|ecoles?|universites?|orientation)\b/,
+    "Santé et prévention": /\b(sante|prevention|don du sang|vaccination|depistage)\b/,
+    "Solidarité et engagement": /\b(solidarite|benevolat|inclusion|engagement associatif|collecte solidaire)\b/,
+    "Emploi et économie": /\b(emploi|recrutement|economie|salon professionnel|entrepreneuriat)\b/,
+    "Justice et droits": /\b(justice|tribunal|droits humains|droits de l homme|libertes publiques)\b/,
+    "Environnement et climat": /\b(environnement|climat|ecologie|biodiversite|transition ecologique)\b/,
+  },
+  Politique: {
+    "Élections et campagnes": /\b(elections?|campagne electorale|visite de campagne|scrutin)\b/,
+    "Débats et réunions publiques": /\b(debats? publics?|reunions? publiques?|reunions? politiques?|meeting politique)\b/,
+    "Parlement et institutions": /\b(parlement(?:aires?)?|assemblee nationale|senat|reunion institutionnelle)\b/,
+    "Europe et diplomatie": /\b(europeenne|sommet europeen|diplomatie|diplomatique|relations internationales)\b/,
+    "Vie politique locale": /\b(conseil municipal|conseil communautaire|conseil regional|budget participatif)\b/,
+  },
+  "Sciences et technologies": {
+    "Espace et astronomie": /\b(astronomie|espace et astronomie|planetarium|exploration spatiale)\b/,
+    "Recherche et sciences": /\b(recherche scientifique|vulgarisation scientifique|fete de la science|sciences?)\b/,
+    "Numérique et intelligence artificielle": /\b(numerique|intelligence artificielle|programmation informatique|robotique|hackathon)\b/,
+    "Innovation et ingénierie": /\b(innovation|ingenierie|sciences de l ingenieur)\b/,
+  },
+};
 const eventKey = event => JSON.stringify([event.date, event.heure || "", fold(event.nom), fold(event.lieu || "")]);
 
 function eventDistance(origin, geo) {
@@ -22,17 +86,41 @@ function createAgendaProfile(catalog, onSave) {
   const credentials = get("profile-credentials"), name = get("profile-name"), code = get("profile-code");
   let preferences, saveToAccount, submitEnrollment, checkboxes = [], draftLocation, cities, cityNames, saveError = false;
   let dialogVersion = 0;
-  let themes = new Set();
+  let themes = new Set(), selectedCategories = new Set(), selectedTopics = [];
+
+  function updateThemes(values = []) {
+    themes = new Set();
+    selectedCategories = new Set();
+    selectedTopics = [];
+    for (const key of Array.isArray(values) ? values : []) {
+      let pair;
+      try { pair = JSON.parse(key); } catch { continue; }
+      if (!Array.isArray(pair) || pair.length !== 2 || typeof pair[1] !== "string") continue;
+      const [category, topic] = pair;
+      if (!Object.hasOwn(interestCatalog, category) || fold(topic) === "a classer") continue;
+      const topics = interestCatalog[category];
+      if (!topic) {
+        themes.add(key);
+        selectedCategories.add(category);
+        selectedTopics.push(...Object.values(topics));
+        continue;
+      }
+      const current = Object.hasOwn(topics, topic) ? topic :
+        Object.keys(topics).find(label => topics[label].test(fold(topic)));
+      themes.add(current ? preferenceKey(category, current) : key);
+      if (current) selectedTopics.push(topics[current]);
+    }
+  }
 
   function activate(value, save) {
     preferences = value;
     saveToAccount = save;
-    themes = new Set(value?.themes);
+    updateThemes(value?.themes);
   }
 
   function persist(value) {
     preferences = value;
-    themes = new Set(value.themes);
+    updateThemes(value.themes);
     saveError = false;
     try {
       saveToAccount(value);
@@ -59,6 +147,7 @@ function createAgendaProfile(catalog, onSave) {
     saveProfile.textContent = enroll ? "Créer le profil" : "Enregistrer";
     submitEnrollment = enroll;
     credentials.hidden = !enroll;
+    get("profile-logout").hidden = Boolean(enroll);
     name.value = suggestedName;
     code.value = "";
     if (!cities) {
@@ -81,12 +170,11 @@ function createAgendaProfile(catalog, onSave) {
     }
     checkboxes = [];
     const groups = node("div", "theme-groups");
-    for (const category of unique(catalog.map(event => event.categorie))) {
+    for (const [category, items] of Object.entries(interestCatalog)) {
       const group = node("fieldset", "theme-group");
       group.append(node("legend", "", category), checkbox("Tout le thème", preferenceKey(category)));
       const topics = node("div", "theme-topics");
-      const items = catalog.filter(event => event.categorie === category).map(topicName);
-      for (const topic of unique(items)) topics.append(checkbox(topic, preferenceKey(category, topic)));
+      for (const topic of Object.keys(items)) topics.append(checkbox(topic, preferenceKey(category, topic)));
       group.append(topics);
       groups.append(group);
     }
@@ -186,7 +274,9 @@ function createAgendaProfile(catalog, onSave) {
     enroll: open,
     close() { if (dialog.open) dialog.close(); },
     matches(event) {
-      return themes.has(preferenceKey(event.categorie)) || themes.has(preferenceKey(event.categorie, topicName(event)));
+      if (selectedCategories.has(event.categorie) || themes.has(preferenceKey(event.categorie, event.sous_categorie))) return true;
+      const clues = fold(`${event.sous_categorie || ""} ${event.nom}`);
+      return selectedTopics.some(pattern => pattern.test(clues));
     },
     choice(event) { return preferences?.choices?.[eventKey(event)] ?? {}; },
     setChoice(event, field, value) {
@@ -283,6 +373,7 @@ function initDemoLogin(personal, onSession) {
   });
   get("profile-logout").addEventListener("click", () => {
     try { window.sessionStorage.removeItem(sessionKey); } catch {}
+    personal.close();
     personal.activate(null);
     onSession(false);
     error.textContent = "";

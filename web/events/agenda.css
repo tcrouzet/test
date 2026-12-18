@@ -76,7 +76,6 @@ h1 a { display: inline-flex; color: inherit; text-decoration: none; }
     linear-gradient(#fff, #fff) 100% 100% / 11px 8px no-repeat;
 }
 .agenda-total { margin: 4px 0 0; color: var(--muted); font-size: .75rem; font-variant-numeric: tabular-nums; }
-#profile-logout { padding-inline: 8px; font-size: .75rem; }
 .primary-action { padding-inline: 16px; background: var(--accent); color: var(--card); font-weight: 650; }
 .primary-action:hover { background: var(--ink); }
 .login-screen { height: 100%; overflow-y: auto; padding: 24px; background: radial-gradient(at 90% 0%, #d6c7ff, var(--paper) 60%); }
@@ -141,6 +140,9 @@ h1 a { display: inline-flex; color: inherit; text-decoration: none; }
 .panel { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
 .calendar-panel { padding: 8px 0 12px; }
 .month-nav { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 8px; }
+#previous { grid-column: 1; }
+#month { grid-column: 2; }
+#next { grid-column: 3; }
 .month-nav button { font-size: 1.5rem; line-height: 1; border-radius: 16px; }
 .month-nav select { border: 0; background: transparent; font-size: 1.3rem; font-weight: 750; }
 select { width: 100%; padding-inline: 8px; }
@@ -318,6 +320,18 @@ details a { display: inline-flex; min-height: 44px; align-items: center; }
   font-weight: 700;
 }
 .map-marker:hover span, .map-marker[aria-expanded="true"] span { background: var(--ink); }
+.map-origin {
+  position: absolute;
+  z-index: 1;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--card);
+  border-radius: 50%;
+  background: var(--ink);
+  box-shadow: 0 0 0 2px var(--ink);
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+}
 .map-events { display: grid; gap: 8px; max-height: 240px; overflow: auto; margin-block: 12px; }
 .map-event { text-align: left; }
 .map-credit { margin-top: 8px; }

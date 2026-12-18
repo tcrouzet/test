@@ -4,13 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Agenda des événements</title>
-  <link rel="stylesheet" href="agenda.css?v=9257c0e4c915">
+  <link rel="stylesheet" href="agenda.css?v=fadc5b4d78dd">
   <script src="events.js?v=1033a38dc716" defer></script>
   <script src="agendas.js?v=2e4495ad8685" defer></script>
   <script src="world.js?v=9926335a7394" defer></script>
-  <script src="day-map.js?v=c03d2f20d20e" defer></script>
-  <script src="profile.js?v=e5bb4dd66558" defer></script>
-  <script src="agenda.js?v=53fb9c5013d6" defer></script>
+  <script src="day-map.js?v=8e0df557ac9e" defer></script>
+  <script src="profile.js?v=856484585d71" defer></script>
+  <script src="agenda.js?v=850ef3124bf7" defer></script>
 </head>
 <body>
   <div class="phone">
@@ -35,7 +35,6 @@
         <h1><a href="index.html" aria-label="Agenda, accueil"><span class="agenda-brand" aria-hidden="true"></span></a></h1>
         <p id="agenda-total" class="agenda-total" hidden></p>
       </div>
-      <button type="button" id="profile-logout">Se déconnecter</button>
     </div>
   </header>
   <main class="page layout">
@@ -84,7 +83,6 @@
         <label class="sr-only" for="search">Rechercher dans cet agenda</label>
         <input id="search" type="search" placeholder="Rechercher dans cet agenda" hidden>
         <button type="button" id="show-day-map" hidden>Voir la carte du jour</button>
-        <button type="button" id="nearby-only" aria-pressed="false" hidden>Près de moi</button>
         <button type="button" id="show-dismissed" aria-pressed="false" hidden>Événements effacés</button>
       </div>
       <p id="choice-status" class="choice-status" role="status"></p>
@@ -104,10 +102,12 @@
         <div class="map-toolbar">
           <button type="button" id="map-zoom-out" aria-label="Zoom arrière">−</button>
           <button type="button" id="map-zoom-in" aria-label="Zoom avant">+</button>
+          <button type="button" id="map-local" hidden>Ma zone</button>
           <button type="button" id="map-world">Monde</button>
         </div>
         <div id="map-viewport" class="map-viewport" tabindex="0" aria-label="Carte interactive. Utilisez les flèches pour vous déplacer.">
           <canvas id="map-canvas" aria-hidden="true"></canvas>
+          <span id="map-origin" class="map-origin" role="img" hidden></span>
           <div id="map-markers"></div>
         </div>
         <div id="map-selection"></div>
@@ -132,22 +132,22 @@
         <label for="profile-code">Code de démo</label>
         <input id="profile-code" type="password" inputmode="numeric" autocomplete="off" placeholder="4 à 8 chiffres">
       </fieldset>
-      <p id="profile-note">Choisis des thèmes entiers ou les sous-thèmes qui t’intéressent. Tes choix sont enregistrés dans ce navigateur.</p>
       <fieldset class="profile-location">
-        <legend>Où veux-tu aller ?</legend>
-        <label for="profile-city">Ville ou position</label>
+        <legend>Où résides-tu ?</legend>
+        <label for="profile-city">Ville de résidence</label>
         <div class="location-controls">
           <input id="profile-city" list="profile-cities" placeholder="Choisir une ville" autocomplete="off" required>
           <button type="button" id="locate-profile">Utiliser ma position</button>
         </div>
         <datalist id="profile-cities"></datalist>
-        <label for="profile-radius">Rayon maximum en kilomètres</label>
+        <label for="profile-radius">Rayon de déplacement (km)</label>
         <input id="profile-radius" type="number" min="1" max="20000" value="50" required>
       </fieldset>
       <div id="profile-themes"></div>
       <div class="profile-footer">
         <p id="profile-error" role="status"></p>
         <div class="dialog-actions">
+          <button type="button" id="profile-logout" hidden>Se déconnecter</button>
           <a class="download" href="events.csv?v=01cad472a065" download>Télécharger le CSV</a>
           <button type="button" id="close-profile">Annuler</button>
           <button type="submit" id="save-profile" class="primary-action">Enregistrer</button>
