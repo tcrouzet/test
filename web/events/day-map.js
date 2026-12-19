@@ -7,58 +7,83 @@ function createDayMap() {
   const showButton = document.getElementById("show-day-map");
   const content = document.getElementById("map-content");
   const viewport = document.getElementById("map-viewport");
-  const canvas = document.getElementById("map-canvas");
+  const tileLayer = document.getElementById("map-tiles");
+  const tileWarning = document.getElementById("map-tile-warning");
   const markers = document.getElementById("map-markers");
   const originMarker = document.getElementById("map-origin");
   const localButton = document.getElementById("map-local");
   const selection = document.getElementById("map-selection");
-  const context = canvas.getContext("2d");
-  const style = getComputedStyle(panel);
-  const colors = {land: style.getPropertyValue("--paper"), boundary: style.getPropertyValue("--muted")};
-  const world = window.agendaWorld ?? [];
-  let points = [], longitude = 0, latitude = 0, zoom = 1, pointer, origin, radius;
+  const tileURL = "https://tile.openstreetmap.org";
+  const tileSize = 256;
+  const maximumZoom = 19;
+  const pointers = new Map();
+  let tiles = new Map();
+  let points = [], center = {x: 0.5, y: 0.5}, zoom = 0, origin, radius;
 
-  const worldScale = () => Math.min(viewport.clientWidth / 360, viewport.clientHeight / 180);
+  const worldSize = () => tileSize * 2 ** zoom;
+  const wrap = (value, period = 1) => ((value % period) + period) % period;
+  const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+
+  function project(longitude, latitude) {
+    const radians = clamp(latitude, -85.05112878, 85.05112878) * Math.PI / 180;
+    return {x: (longitude + 180) / 360, y: clamp((1 - Math.asinh(Math.tan(radians)) / Math.PI) / 2, 0, 1)};
+  }
+
+  function showTileWarning() {
+    tileWarning.hidden = ![...tiles.values()].some(tile => tile.hidden);
+  }
+
+  function drawTiles(width, height, size) {
+    const level = Math.floor(zoom);
+    const tileCount = 2 ** level;
+    const side = size / tileCount;
+    const left = center.x * size - width / 2;
+    const top = center.y * size - height / 2;
+    const visible = new Map();
+    for (let row = Math.max(0, Math.floor(top / side)); row < Math.min(tileCount, Math.ceil((top + height) / side)); row++) {
+      for (let col = Math.floor(left / side); col < Math.ceil((left + width) / side); col++) {
+        const key = `${level}/${col}/${row}`;
+        let tile = tiles.get(key);
+        if (!tile) {
+          tile = node("img");
+          tile.alt = "";
+          tile.loading = "lazy";
+          tile.decoding = "async";
+          tile.addEventListener("error", () => {
+            tile.hidden = true;
+            showTileWarning();
+          });
+          tile.src = `${tileURL}/${level}/${wrap(col, tileCount)}/${row}.png`;
+        }
+        tile.style.width = tile.style.height = `${side}px`;
+        tile.style.left = `${col * side - left}px`;
+        tile.style.top = `${row * side - top}px`;
+        visible.set(key, tile);
+      }
+    }
+    if (tiles.size !== visible.size || [...tiles.keys()].some(key => !visible.has(key))) {
+      tileLayer.replaceChildren(...visible.values());
+    }
+    tiles = visible;
+    showTileWarning();
+  }
 
   function draw() {
     const width = viewport.clientWidth, height = viewport.clientHeight;
     if (!width || !height || (!points.length && !origin)) return;
-    const ratio = Math.min(window.devicePixelRatio || 1, 2);
-    const scale = worldScale() * zoom;
-    const x = value => width / 2 + (value - longitude) * scale;
-    const wrapX = value => width / 2 + (((value - longitude + 540) % 360) - 180) * scale;
-    const y = value => height / 2 - (value - latitude) * scale;
-    if (context) {
-      canvas.width = Math.round(width * ratio);
-      canvas.height = Math.round(height * ratio);
-      context.setTransform(ratio, 0, 0, ratio, 0, 0);
-      context.beginPath();
-      const offsets = [0];
-      if (x(-180) > 0) offsets.push(-360);
-      if (x(180) < width) offsets.push(360);
-      for (const offset of offsets) {
-        for (const ring of world) {
-          context.moveTo(x(ring[0][0] + offset), y(ring[0][1]));
-          for (const [lon, lat] of ring.slice(1)) context.lineTo(x(lon + offset), y(lat));
-          context.closePath();
-        }
-      }
-      context.fillStyle = colors.land;
-      context.fill("evenodd");
-      context.strokeStyle = colors.boundary;
-      context.lineWidth = 0.6;
-      context.stroke();
-    }
-
+    const size = worldSize();
+    drawTiles(width, height, size);
+    const screenX = x => width / 2 + (wrap(x - center.x + 0.5) - 0.5) * size;
+    const screenY = y => height / 2 + (y - center.y) * size;
     originMarker.hidden = !origin;
     if (origin) {
-      originMarker.style.left = `${wrapX(origin.longitude)}px`;
-      originMarker.style.top = `${y(origin.latitude)}px`;
+      originMarker.style.left = `${screenX(origin.x)}px`;
+      originMarker.style.top = `${screenY(origin.y)}px`;
       originMarker.setAttribute("aria-label", `Position de référence · ${origin.label}`);
     }
     const groups = [];
     for (const point of points) {
-      const left = wrapX(point.longitude), top = y(point.latitude);
+      const left = screenX(point.x), top = screenY(point.y);
       if (left < 0 || left > width || top < 0 || top > height) continue;
       const group = groups.find(entry => Math.abs(entry.left - left) < 44 && Math.abs(entry.top - top) < 44);
       if (group) group.entries.push(point);
@@ -102,33 +127,39 @@ function createDayMap() {
     return button;
   }
 
-  function zoomBy(factor) {
-    zoom = Math.max(1, Math.min(16384, zoom * factor));
+  function navigate(dx, dy, level = zoom, anchorX = 0, anchorY = 0) {
+    const previousSize = worldSize();
+    zoom = clamp(level, 0, maximumZoom);
+    const shift = 1 / previousSize - 1 / worldSize();
+    center.x = wrap(center.x + dx / previousSize + anchorX * shift);
+    center.y = clamp(center.y + dy / previousSize + anchorY * shift, 0, 1);
     draw();
   }
 
-  function move(dx, dy) {
-    longitude = ((longitude + dx / (worldScale() * zoom) + 540) % 360) - 180;
-    latitude = Math.max(-90, Math.min(90, latitude + dy / (worldScale() * zoom)));
-    draw();
+  function fitZoom(width, height) {
+    const scale = Math.min(Math.max(1, viewport.clientWidth - 64) / width,
+      Math.max(1, viewport.clientHeight - 64) / height);
+    return clamp(Math.floor(Math.log2(scale / tileSize)), 0, 14);
   }
 
   function centerOnHome() {
-    longitude = origin.longitude;
-    latitude = origin.latitude;
-    const latitudeSpan = Math.min(180, 2 * radius / 111.2);
-    const longitudeSpan = Math.min(360, latitudeSpan / Math.max(0.001, Math.cos(latitude * Math.PI / 180)));
-    zoom = 1;
-    zoomBy(Math.min((viewport.clientWidth - 64) / longitudeSpan,
-      (viewport.clientHeight - 64) / latitudeSpan) / worldScale());
+    if (!origin) return;
+    center = {x: origin.x, y: origin.y};
+    const latitudeSpan = radius / 111.2;
+    const longitudeSpan = latitudeSpan / Math.max(0.001, Math.cos(origin.latitude * Math.PI / 180));
+    const north = project(0, origin.latitude + latitudeSpan).y;
+    const south = project(0, origin.latitude - latitudeSpan).y;
+    zoom = fitZoom(Math.min(1, longitudeSpan / 180), Math.min(1, 2 * Math.max(south - origin.y, origin.y - north)));
+    draw();
   }
 
-  function show(day, cards, location, distance) {
+  function show(day, cards, location, distance, focusLocal) {
     panel.hidden = showButton.hidden = !day;
     selection.replaceChildren();
     markers.replaceChildren();
     points = [];
-    origin = Number.isFinite(location?.latitude) && Number.isFinite(location?.longitude) && distance > 0 ? location : null;
+    origin = Number.isFinite(location?.latitude) && Number.isFinite(location?.longitude) && distance > 0
+      ? {...location, ...project(location.longitude, location.latitude)} : null;
     radius = distance;
     originMarker.hidden = !day || !origin;
     localButton.hidden = !origin;
@@ -137,35 +168,42 @@ function createDayMap() {
       const geo = event.geolocalisation;
       if (geo && Number.isFinite(geo.latitude) && Math.abs(geo.latitude) <= 90 &&
           Number.isFinite(geo.longitude) && Math.abs(geo.longitude) <= 180) {
-        points.push({event, card, latitude: geo.latitude, longitude: geo.longitude});
+        points.push({event, card, ...project(geo.longitude, geo.latitude)});
       }
     }
     content.hidden = !points.length && !origin;
     const summary = points.length
       ? `${countLabel(points.length)} sur la carte · ${countLabel(cards.size)} ce jour`
       : "Aucun événement géolocalisé pour cette journée.";
-    status.textContent = origin ? `${origin.label} · ${numberFormat.format(radius)} km · ${summary}` : summary;
-    if (origin) {
+    status.textContent = origin && focusLocal ? `${origin.label} · ${numberFormat.format(radius)} km · ${summary}` : summary;
+    if (origin && (focusLocal || !points.length)) {
       centerOnHome();
       return;
     }
     if (!points.length) return;
-    const longitudes = points.map(point => point.longitude), latitudes = points.map(point => point.latitude);
-    const west = Math.min(...longitudes), east = Math.max(...longitudes);
-    const south = Math.min(...latitudes), north = Math.max(...latitudes);
-    longitude = (west + east) / 2;
-    latitude = (south + north) / 2;
-    zoom = 1;
-    zoomBy(Math.min((viewport.clientWidth - 64) / Math.max(2, east - west),
-      (viewport.clientHeight - 64) / Math.max(2, north - south)) / worldScale());
+    const xs = points.map(point => point.x).sort((a, b) => a - b);
+    const ys = points.map(point => point.y);
+    let west = xs[0], east = xs.at(-1), gap = west + 1 - east;
+    // Écarte le plus grand intervalle vide, y compris au niveau de l’antiméridien.
+    for (let index = 1; index < xs.length; index++) {
+      const span = xs[index] - xs[index - 1];
+      if (span <= gap) continue;
+      gap = span;
+      west = xs[index];
+      east = xs[index - 1] + 1;
+    }
+    const north = Math.min(...ys), south = Math.max(...ys);
+    center = {x: wrap((west + east) / 2), y: (north + south) / 2};
+    zoom = fitZoom(east - west, south - north);
+    draw();
   }
 
-  document.getElementById("map-zoom-out").addEventListener("click", () => zoomBy(0.5));
-  document.getElementById("map-zoom-in").addEventListener("click", () => zoomBy(2));
+  document.getElementById("map-zoom-out").addEventListener("click", () => navigate(0, 0, zoom - 1));
+  document.getElementById("map-zoom-in").addEventListener("click", () => navigate(0, 0, zoom + 1));
   localButton.addEventListener("click", centerOnHome);
   document.getElementById("map-world").addEventListener("click", () => {
-    longitude = latitude = 0;
-    zoom = 1;
+    center = {x: 0.5, y: 0.5};
+    zoom = 0;
     draw();
   });
   showButton.addEventListener("click", () => {
@@ -173,22 +211,45 @@ function createDayMap() {
     panel.scrollIntoView({block: "start"});
   });
   viewport.addEventListener("keydown", event => {
-    const directions = {ArrowLeft: [-40, 0], ArrowRight: [40, 0], ArrowUp: [0, 40], ArrowDown: [0, -40]};
+    const directions = {
+      ArrowLeft: [-40, 0], ArrowRight: [40, 0], ArrowUp: [0, -40], ArrowDown: [0, 40],
+      "+": [0, 0, zoom + 1], "-": [0, 0, zoom - 1],
+    };
     if (!Object.hasOwn(directions, event.key)) return;
     event.preventDefault();
-    move(...directions[event.key]);
+    navigate(...directions[event.key]);
   });
-  canvas.addEventListener("pointerdown", event => {
-    if (event.button !== 0 || !event.isPrimary) return;
-    pointer = event;
-    canvas.setPointerCapture(event.pointerId);
+  viewport.addEventListener("wheel", event => {
+    if (document.activeElement !== viewport || !event.deltaY) return;
+    event.preventDefault();
+    const rect = viewport.getBoundingClientRect();
+    navigate(0, 0, zoom - Math.sign(event.deltaY),
+      event.clientX - rect.left - viewport.clientWidth / 2, event.clientY - rect.top - viewport.clientHeight / 2);
+  }, {passive: false});
+  tileLayer.addEventListener("pointerdown", event => {
+    if (event.button !== 0 || pointers.size >= 2) return;
+    viewport.focus({preventScroll: true});
+    pointers.set(event.pointerId, event);
+    tileLayer.setPointerCapture(event.pointerId);
   });
-  canvas.addEventListener("pointermove", event => {
-    if (pointer?.pointerId !== event.pointerId) return;
-    move(pointer.clientX - event.clientX, event.clientY - pointer.clientY);
-    pointer = event;
+  tileLayer.addEventListener("pointermove", event => {
+    const previous = pointers.get(event.pointerId);
+    if (!previous) return;
+    pointers.set(event.pointerId, event);
+    const other = [...pointers.values()].find(pointer => pointer.pointerId !== event.pointerId);
+    const dx = previous.clientX - event.clientX, dy = previous.clientY - event.clientY;
+    if (!other) {
+      navigate(dx, dy);
+      return;
+    }
+    const before = Math.hypot(previous.clientX - other.clientX, previous.clientY - other.clientY);
+    const after = Math.hypot(event.clientX - other.clientX, event.clientY - other.clientY);
+    const rect = viewport.getBoundingClientRect();
+    navigate(dx / 2, dy / 2, zoom + Math.log2(Math.max(1, after) / Math.max(1, before)),
+      (event.clientX + other.clientX - viewport.clientWidth) / 2 - rect.left,
+      (event.clientY + other.clientY - viewport.clientHeight) / 2 - rect.top);
   });
-  canvas.addEventListener("lostpointercapture", () => { pointer = null; });
+  tileLayer.addEventListener("lostpointercapture", event => pointers.delete(event.pointerId));
   new ResizeObserver(draw).observe(viewport);
   return {show};
 }

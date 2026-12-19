@@ -7,7 +7,7 @@ const ui = Object.fromEntries(
   ["previous", "month", "next", "calendar", "today", "agenda-type", "category",
     "subcategory", "search", "period", "count", "events", "agenda-total", "period-header", "view-day", "view-month",
     "previous-page", "next-page", "show-dismissed", "choice-status", "suggestions", "suggestion-cards",
-    "agenda-mode", "nav-calendar", "nav-favorites"]
+    "agenda-mode", "nav-calendar", "nav-favorites", "filter-nearby"]
     .map(id => [id, document.getElementById(id)])
 );
 const monthFormat = new Intl.DateTimeFormat("fr-FR", {month: "long", year: "numeric"});
@@ -24,11 +24,26 @@ const unique = values => [...new Set(values)].sort((a, b) => a.localeCompare(b, 
 const fold = text => text.toLocaleLowerCase("fr").normalize("NFD").replace(/\p{M}/gu, "")
   .replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 let agenda, events, months, defaultMonth, categories, searchText, dayOrder, dayTones, state;
-let showDismissed = false, favoritesOnly = false;
+let showDismissed = false, favoritesOnly = false, filterByLocation = false;
 const generalEvents = window.agendaEvents ?? [];
 const catalog = typeof eventKey === "function"
   ? [...new Map([...Object.values(profiles).flatMap(profile => profile.events), ...generalEvents]
     .map(event => [eventKey(event), event])).values()] : generalEvents;
+// Compte le premier et le dernier jour dans les deux semaines.
+const longEventSpan = 13 * 24 * 60 * 60 * 1000;
+const exhibitionDates = new Map();
+for (const event of catalog) {
+  const link = openAgendaExhibitionLink(event);
+  if (!link) continue;
+  const end = event.date_fin || event.date;
+  const dates = exhibitionDates.get(link);
+  if (!dates) {
+    exhibitionDates.set(link, {first: event.date, last: end});
+  } else {
+    if (event.date < dates.first) dates.first = event.date;
+    if (end > dates.last) dates.last = end;
+  }
+}
 const personal = typeof createAgendaProfile === "function" ? createAgendaProfile(catalog, saveError => {
   renderAgendaOptions();
   selectAgenda(personalAgendaId);
@@ -117,11 +132,23 @@ function inPersonalAgenda(event) {
   if (showDismissed) return choice.dismissed;
   if (choice.dismissed) return false;
   if (favoritesOnly) return choice.favorite;
-  return (choice.marked || choice.favorite || personal.matches(event)) && withinProfileRadius(event);
+  return (choice.marked || choice.favorite || personal.matches(event)) && fitsGeographicFilter(event);
 }
 
-function withinProfileRadius(event, distance = eventDistance(personal.location, event.geolocalisation)) {
-  return !personal.location || distance <= personal.radius;
+function openAgendaExhibitionLink(event) {
+  if (event.sous_categorie !== "Exposition") return;
+  for (const link of event.liens ?? []) {
+    const match = link.match(/^https:\/\/openagenda\.com\/[^/?#]+\/events\/[^/?#]+/);
+    if (match) return match[0];
+  }
+}
+
+function fitsGeographicFilter(event, distance) {
+  if (!filterByLocation || !personal.location || event.retransmissions?.length) return true;
+  if ((distance ?? eventDistance(personal.location, event.geolocalisation)) <= personal.radius) return true;
+  if (Date.parse(event.date_fin) - Date.parse(event.date) >= longEventSpan) return true;
+  const dates = exhibitionDates.get(openAgendaExhibitionLink(event));
+  return Boolean(dates && Date.parse(dates.last) - Date.parse(dates.first) >= longEventSpan);
 }
 
 function renderCalendar() {
@@ -298,8 +325,10 @@ function render() {
   const query = fold(state.query);
   const isPersonal = agenda === personalAgendaId;
   const origin = isPersonal && !favoritesOnly && !showDismissed ? personal.location : null;
-  ui["agenda-total"].textContent = origin ? `${origin.label} · ${numberFormat.format(personal.radius)} km` :
+  ui["agenda-total"].textContent = origin && filterByLocation ? `${origin.label} · ${numberFormat.format(personal.radius)} km` :
     `${countLabel(events.length)} au programme`;
+  ui["filter-nearby"].hidden = !origin;
+  ui["filter-nearby"].setAttribute("aria-pressed", String(filterByLocation));
   ui["show-dismissed"].hidden = !isPersonal;
   ui["show-dismissed"].setAttribute("aria-pressed", String(showDismissed));
   ui["nav-favorites"].setAttribute("aria-pressed", String(favoritesOnly));
@@ -321,7 +350,7 @@ function render() {
       const choice = personal.choice(event);
       const distance = eventDistance(personal.location, event.geolocalisation);
       if (!showDismissed && !favoritesOnly && !choice.dismissed && !choice.marked && !choice.favorite &&
-          !personal.matches(event) && withinProfileRadius(event, distance)) {
+          !personal.matches(event) && fitsGeographicFilter(event, distance)) {
         suggestions.push({event, distance});
       }
       return;
@@ -387,7 +416,7 @@ function render() {
     if (state.day) dayCards.set(event, card);
     return card;
   }));
-  dayMap?.show(state.day, dayCards, origin, personal?.radius);
+  dayMap?.show(state.day, dayCards, origin, personal?.radius, filterByLocation);
 }
 
 function showMonth(month) {
@@ -457,6 +486,10 @@ ui["agenda-type"].addEventListener("change", () => {
   selectAgenda(ui["agenda-type"].value);
   update({month: defaultMonth, day: "", category: "", subcategory: "", query: ""});
 });
+ui["filter-nearby"].addEventListener("click", () => {
+  filterByLocation = !filterByLocation;
+  render();
+});
 ui["show-dismissed"].addEventListener("click", () => {
   favoritesOnly = false;
   showDismissed = !showDismissed;
@@ -486,7 +519,7 @@ function showSession(active) {
     restore();
     ui.month.focus();
   } else {
-    showDismissed = favoritesOnly = false;
+    showDismissed = favoritesOnly = filterByLocation = false;
   }
 }
 

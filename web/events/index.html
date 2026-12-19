@@ -4,13 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Agenda des événements</title>
-  <link rel="stylesheet" href="agenda.css?v=fadc5b4d78dd">
+  <link rel="stylesheet" href="agenda.css?v=ab3acfa06d62">
   <script src="events.js?v=1033a38dc716" defer></script>
   <script src="agendas.js?v=2e4495ad8685" defer></script>
-  <script src="world.js?v=9926335a7394" defer></script>
-  <script src="day-map.js?v=8e0df557ac9e" defer></script>
+  <script src="day-map.js?v=dc734dbb403b" defer></script>
   <script src="profile.js?v=856484585d71" defer></script>
-  <script src="agenda.js?v=850ef3124bf7" defer></script>
+  <script src="agenda.js?v=46f8071ff184" defer></script>
 </head>
 <body>
   <div class="phone">
@@ -82,6 +81,7 @@
       <div class="agenda-tools">
         <label class="sr-only" for="search">Rechercher dans cet agenda</label>
         <input id="search" type="search" placeholder="Rechercher dans cet agenda" hidden>
+        <button type="button" id="filter-nearby" aria-pressed="false" hidden>Filtre géographique</button>
         <button type="button" id="show-day-map" hidden>Voir la carte du jour</button>
         <button type="button" id="show-dismissed" aria-pressed="false" hidden>Événements effacés</button>
       </div>
@@ -105,13 +105,14 @@
           <button type="button" id="map-local" hidden>Ma zone</button>
           <button type="button" id="map-world">Monde</button>
         </div>
-        <div id="map-viewport" class="map-viewport" tabindex="0" aria-label="Carte interactive. Utilisez les flèches pour vous déplacer.">
-          <canvas id="map-canvas" aria-hidden="true"></canvas>
+        <div id="map-viewport" class="map-viewport" tabindex="0" aria-label="Carte OpenStreetMap. Flèches pour se déplacer, + et − pour zoomer.">
+          <div id="map-tiles" aria-hidden="true"></div>
           <span id="map-origin" class="map-origin" role="img" hidden></span>
           <div id="map-markers"></div>
+          <p class="map-credit">© <a href="https://www.openstreetmap.org/copyright">contributeurs OpenStreetMap</a></p>
         </div>
+        <p id="map-tile-warning" role="status" hidden>Certaines tuiles OpenStreetMap sont indisponibles.</p>
         <div id="map-selection"></div>
-        <p class="map-credit">Fond de carte <a href="https://www.naturalearthdata.com/">Natural Earth</a></p>
       </div>
     </section>
   </main>
