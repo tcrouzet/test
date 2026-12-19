@@ -141,10 +141,15 @@ h1 a { display: inline-flex; color: inherit; text-decoration: none; }
 .calendar-panel { padding: 8px 0 12px; }
 .month-nav { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 8px; }
 #previous { grid-column: 1; }
-#month { grid-column: 2; }
+#month {
+  grid-column: 2;
+  align-self: center;
+  text-align: center;
+  font: 750 1.3rem/1.2 system-ui, sans-serif;
+}
+#month::first-letter { text-transform: uppercase; }
 #next { grid-column: 3; }
 .month-nav button { font-size: 1.5rem; line-height: 1; border-radius: 16px; }
-.month-nav select { border: 0; background: transparent; font-size: 1.3rem; font-weight: 750; }
 select { width: 100%; padding-inline: 8px; }
 .weekdays, .calendar { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
 .calendar { margin-top: 6px; }
@@ -187,15 +192,17 @@ select { width: 100%; padding-inline: 8px; }
 }
 .day[aria-pressed="true"] { background: var(--accent); color: var(--card); }
 .day[aria-current="date"] { font-weight: 800; text-decoration: underline; text-underline-offset: 3px; }
-.calendar-actions { display: flex; justify-content: space-between; gap: 8px; margin-top: 12px; }
+.calendar-actions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin-top: 12px; }
+.calendar-today { display: flex; gap: 8px; }
 .calendar-actions button { padding-inline: 10px; }
-.agenda-filters { margin-bottom: 12px; padding: 0 12px; }
-.agenda-filters[open] { padding-bottom: 12px; }
+#local-filter:not([hidden]) { display: inline-flex; align-items: center; gap: 5px; min-height: 44px; cursor: pointer; }
+#filter-nearby { accent-color: var(--accent); margin: 0; }
+.search-panel { margin-bottom: 12px; }
+.search-panel input { width: 100%; padding: 8px 14px; margin-bottom: 12px; }
 .filters { display: grid; gap: 8px; }
 .filters label { font-size: .875rem; font-weight: 700; }
 .filters select + label { margin-top: 4px; }
 
-.agenda input { width: 100%; padding: 8px 14px; }
 .period-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; touch-action: pan-y; }
 .period-switch { display: flex; align-items: center; gap: 5px; }
 .period-switch button {
@@ -218,7 +225,6 @@ h2 { font-size: clamp(1.75rem, 4.5vw, 2.5rem); line-height: 1.15; }
 #period::first-letter { text-transform: uppercase; }
 #count { margin: 0; color: var(--muted); font-size: .8rem; font-variant-numeric: tabular-nums; }
 .agenda-tools { display: flex; flex-wrap: wrap; gap: 8px; padding-block: 16px; }
-.agenda-tools input { flex: 1 1 240px; }
 .agenda-tools button, .event-actions button, .dialog-actions button, .location-controls button { padding-inline: 12px; }
 .agenda-tools button[aria-pressed="true"] { background: var(--tint); border-color: var(--accent); }
 .choice-status:empty { margin: 0; }

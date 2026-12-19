@@ -7,7 +7,8 @@ const ui = Object.fromEntries(
   ["previous", "month", "next", "calendar", "today", "agenda-type", "category",
     "subcategory", "search", "period", "count", "events", "agenda-total", "period-header", "view-day", "view-month",
     "previous-page", "next-page", "show-dismissed", "choice-status", "suggestions", "suggestion-cards",
-    "agenda-mode", "nav-calendar", "nav-favorites", "filter-nearby"]
+    "agenda-mode", "nav-calendar", "nav-search", "nav-favorites", "filter-nearby", "local-filter", "calendar-panel", "search-panel",
+    "agenda-details"]
     .map(id => [id, document.getElementById(id)])
 );
 const monthFormat = new Intl.DateTimeFormat("fr-FR", {month: "long", year: "numeric"});
@@ -23,8 +24,8 @@ const currentMonth = today.slice(0, 7);
 const unique = values => [...new Set(values)].sort((a, b) => a.localeCompare(b, "fr"));
 const fold = text => text.toLocaleLowerCase("fr").normalize("NFD").replace(/\p{M}/gu, "")
   .replace(/[^\p{L}\p{N}]+/gu, " ").trim();
-let agenda, events, months, defaultMonth, categories, searchText, dayOrder, dayTones, state;
-let showDismissed = false, favoritesOnly = false, filterByLocation = false;
+let agenda, events, defaultMonth, categories, searchText, dayOrder, dayTones, state;
+let showDismissed = false, favoritesOnly = false, filterByLocation = false, searchOpen = false;
 const generalEvents = window.agendaEvents ?? [];
 const catalog = typeof eventKey === "function"
   ? [...new Map([...Object.values(profiles).flatMap(profile => profile.events), ...generalEvents]
@@ -72,7 +73,7 @@ function selectAgenda(id) {
       date.setDate(date.getDate() + 1);
     }
   }
-  months = [...new Set([...dayOrder.keys()].map(day => day.slice(0, 7)))].sort();
+  const months = [...new Set([...dayOrder.keys()].map(day => day.slice(0, 7)))].sort();
   defaultMonth = months.find(month => month >= currentMonth) ?? months.at(-1) ?? currentMonth;
   categories = unique(events.map(event => event.categorie));
   searchText = events.map(event => fold([event.nom, event.categorie, event.sous_categorie, event.lieu].join(" ")));
@@ -309,9 +310,7 @@ function renderEvent(event, suggestion = false) {
 }
 
 function render() {
-  const monthOptions = unique([...months, currentMonth, state.month]).sort()
-    .map(month => [month, monthFormat.format(asDate(`${month}-01`))]);
-  replaceOptions(ui.month, monthOptions, state.month);
+  ui.month.textContent = monthFormat.format(asDate(`${state.month}-01`));
   replaceOptions(ui.category, categories.map(category => [category, category]), state.category, "Toutes les catégories");
   const subcategories = unique(events.filter(event => !state.category || event.categorie === state.category)
     .map(event => event.sous_categorie));
@@ -319,22 +318,38 @@ function render() {
   replaceOptions(ui.subcategory, subcategories.map(value => [value, value]),
     state.subcategory, "Toutes les sous-catégories");
   if (ui.search.value !== state.query) ui.search.value = state.query;
-  if (state.query) ui.search.hidden = false;
   renderCalendar();
 
   const query = fold(state.query);
+  const searching = searchOpen || Boolean(state.query);
+  const calendarView = !searching && !favoritesOnly;
+  const showDetails = !calendarView || Boolean(state.day);
+  ui["calendar-panel"].hidden = !calendarView;
+  ui["search-panel"].hidden = !searching;
+  ui["agenda-details"].hidden = !showDetails;
   const isPersonal = agenda === personalAgendaId;
   const origin = isPersonal && !favoritesOnly && !showDismissed ? personal.location : null;
   ui["agenda-total"].textContent = origin && filterByLocation ? `${origin.label} · ${numberFormat.format(personal.radius)} km` :
     `${countLabel(events.length)} au programme`;
-  ui["filter-nearby"].hidden = !origin;
-  ui["filter-nearby"].setAttribute("aria-pressed", String(filterByLocation));
-  ui["show-dismissed"].hidden = !isPersonal;
+  ui["local-filter"].hidden = !origin;
+  ui["filter-nearby"].checked = filterByLocation;
+  ui["show-dismissed"].hidden = !isPersonal || !calendarView;
   ui["show-dismissed"].setAttribute("aria-pressed", String(showDismissed));
   ui["nav-favorites"].setAttribute("aria-pressed", String(favoritesOnly));
-  ui["nav-calendar"].setAttribute("aria-pressed", String(!favoritesOnly));
+  ui["nav-search"].setAttribute("aria-pressed", String(searching));
+  ui["nav-calendar"].setAttribute("aria-pressed", String(calendarView));
   ui["agenda-mode"].hidden = !isPersonal;
   ui["agenda-mode"].textContent = favoritesOnly ? "Coups de cœur" : showDismissed ? "Événements effacés" : "Mon agenda";
+  ui["view-day"].setAttribute("aria-pressed", String(Boolean(state.day)));
+  ui["view-month"].setAttribute("aria-pressed", String(!state.day));
+  ui.previous.hidden = state.month === currentMonth;
+  ui.events.replaceChildren();
+  if (!showDetails) {
+    ui.suggestions.hidden = true;
+    ui["suggestion-cards"].replaceChildren();
+    dayMap?.show("", new Map());
+    return;
+  }
   const firstDay = state.day || (state.month === currentMonth ? today : `${state.month}-01`);
   const lastDay = state.day || `${state.month}-31`;
   const groups = new Map();
@@ -349,7 +364,7 @@ function render() {
     if (isPersonal && !inPersonalAgenda(event)) {
       const choice = personal.choice(event);
       const distance = eventDistance(personal.location, event.geolocalisation);
-      if (!showDismissed && !favoritesOnly && !choice.dismissed && !choice.marked && !choice.favorite &&
+      if (calendarView && !showDismissed && !choice.dismissed && !choice.marked && !choice.favorite &&
           !personal.matches(event) && fitsGeographicFilter(event, distance)) {
         suggestions.push({event, distance});
       }
@@ -364,11 +379,7 @@ function render() {
     dateFormat.format(asDate(state.day)) : monthFormat.format(asDate(`${state.month}-01`));
   ui.count.textContent = countLabel(count);
   ui.events.dataset.view = state.day ? "day" : "month";
-  ui["view-day"].setAttribute("aria-pressed", String(Boolean(state.day)));
-  ui["view-month"].setAttribute("aria-pressed", String(!state.day));
-  ui.previous.hidden = state.month === currentMonth;
   ui["previous-page"].hidden = state.day ? state.day === today : state.month === currentMonth;
-  ui.events.replaceChildren();
   if (!count) {
     const message = favoritesOnly ? "Aucun coup de cœur pour cette période." :
       window.agendaEvents ? "Aucun événement pour cette sélection." : "Lancez ./run.sh pour générer les événements.";
@@ -416,7 +427,7 @@ function render() {
     if (state.day) dayCards.set(event, card);
     return card;
   }));
-  dayMap?.show(state.day, dayCards, origin, personal?.radius, filterByLocation);
+  dayMap?.show(calendarView ? state.day : "", dayCards, origin, personal?.radius, filterByLocation);
 }
 
 function showMonth(month) {
@@ -426,6 +437,7 @@ function showMonth(month) {
 
 function showDay(day) {
   if (day < today) return;
+  searchOpen = false;
   update({month: day.slice(0, 7), day, query: ""});
 }
 
@@ -448,7 +460,6 @@ for (const [button, step] of [[ui.previous, -1], [ui.next, 1]]) {
     showMonth(dateKey(date).slice(0, 7));
   });
 }
-ui.month.addEventListener("change", () => showMonth(ui.month.value));
 ui.today.addEventListener("click", () => showDay(today));
 ui["view-month"].addEventListener("click", () => showMonth(state.month));
 ui["view-day"].addEventListener("click", () => showDay(state.day || (state.month === currentMonth ? today :
@@ -482,12 +493,12 @@ function renderAgendaOptions() {
 }
 renderAgendaOptions();
 ui["agenda-type"].addEventListener("change", () => {
-  favoritesOnly = showDismissed = false;
+  favoritesOnly = showDismissed = searchOpen = false;
   selectAgenda(ui["agenda-type"].value);
   update({month: defaultMonth, day: "", category: "", subcategory: "", query: ""});
 });
-ui["filter-nearby"].addEventListener("click", () => {
-  filterByLocation = !filterByLocation;
+ui["filter-nearby"].addEventListener("change", () => {
+  filterByLocation = ui["filter-nearby"].checked;
   render();
 });
 ui["show-dismissed"].addEventListener("click", () => {
@@ -500,6 +511,7 @@ ui.search.addEventListener("input", () => update({query: ui.search.value}, true)
 
 function restore() {
   if (document.getElementById("agenda-app").hidden) return;
+  searchOpen = false;
   state = readState();
   favoritesOnly = agenda === personalAgendaId && new URLSearchParams(location.hash.slice(1)).get("favoris") === "1";
   if (favoritesOnly) showDismissed = false;
@@ -517,30 +529,33 @@ function showSession(active) {
   if (active) {
     renderAgendaOptions();
     restore();
-    ui.month.focus();
+    if (!ui["search-panel"].hidden) ui.search.focus();
+    else if (!ui["calendar-panel"].hidden) ui.month.focus();
+    else ui.period.focus();
   } else {
-    showDismissed = favoritesOnly = filterByLocation = false;
+    showDismissed = favoritesOnly = filterByLocation = searchOpen = false;
   }
 }
 
 ui["nav-calendar"].addEventListener("click", () => {
-  if (agenda !== personalAgendaId || favoritesOnly || showDismissed) {
-    favoritesOnly = showDismissed = false;
+  if (agenda !== personalAgendaId || favoritesOnly || showDismissed || searchOpen || state.query) {
+    favoritesOnly = showDismissed = searchOpen = false;
     selectAgenda(personalAgendaId);
     update({category: "", subcategory: "", query: ""});
   }
-  if (!state.query) ui.search.hidden = true;
   ui.month.focus();
 });
 ui["nav-favorites"].addEventListener("click", () => {
   favoritesOnly = true;
-  showDismissed = false;
+  showDismissed = searchOpen = false;
   selectAgenda(personalAgendaId);
   update({day: "", category: "", subcategory: "", query: ""});
   ui["period-header"].scrollIntoView({block: "start"});
 });
-document.getElementById("nav-search").addEventListener("click", () => {
-  ui.search.hidden = false;
+ui["nav-search"].addEventListener("click", () => {
+  favoritesOnly = showDismissed = false;
+  searchOpen = true;
+  update({day: ""});
   ui.search.focus();
 });
 showSession(false);

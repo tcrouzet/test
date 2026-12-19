@@ -4,12 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Agenda des événements</title>
-  <link rel="stylesheet" href="agenda.css?v=ab3acfa06d62">
+  <link rel="stylesheet" href="agenda.css?v=0f2024cb5478">
   <script src="events.js?v=1033a38dc716" defer></script>
   <script src="agendas.js?v=2e4495ad8685" defer></script>
   <script src="day-map.js?v=dc734dbb403b" defer></script>
   <script src="profile.js?v=856484585d71" defer></script>
-  <script src="agenda.js?v=46f8071ff184" defer></script>
+  <script src="agenda.js?v=cb9f06b98e9c" defer></script>
 </head>
 <body>
   <div class="phone">
@@ -40,7 +40,7 @@
     <section class="calendar-panel" id="calendar-panel" aria-label="Calendrier">
         <div class="month-nav">
           <button type="button" id="previous" aria-label="Mois précédent">‹</button>
-          <select id="month" aria-label="Mois affiché"></select>
+          <h2 id="month" tabindex="-1"></h2>
           <button type="button" id="next" aria-label="Mois suivant">›</button>
         </div>
         <div class="weekdays" aria-hidden="true">
@@ -48,15 +48,22 @@
         </div>
         <div id="calendar" class="calendar"></div>
         <div class="calendar-actions">
-          <button type="button" id="today">Aujourd’hui</button>
+          <div class="calendar-today">
+            <button type="button" id="today">Aujourd’hui</button>
+            <label id="local-filter" hidden>
+              <input type="checkbox" id="filter-nearby">
+              Local
+            </label>
+          </div>
           <div class="period-switch" role="group" aria-label="Format de l’agenda">
             <button type="button" id="view-day" aria-pressed="false">Jour</button>
             <button type="button" id="view-month" aria-pressed="true">Mois</button>
           </div>
         </div>
     </section>
-    <details class="panel agenda-filters">
-      <summary>Agendas et filtres</summary>
+    <section class="panel search-panel" id="search-panel" aria-label="Recherche" hidden>
+      <label class="sr-only" for="search">Rechercher dans cet agenda</label>
+      <input id="search" type="search" placeholder="Rechercher dans cet agenda">
       <div class="filters">
         <label for="agenda-type">Agenda</label>
         <select id="agenda-type"><option value="">Tous les événements</option></select>
@@ -65,8 +72,8 @@
         <label for="subcategory">Sous-catégorie</label>
         <select id="subcategory"><option value="">Toutes les sous-catégories</option></select>
       </div>
-    </details>
-    <section class="agenda" aria-labelledby="period">
+    </section>
+    <section class="agenda" id="agenda-details" aria-labelledby="period" hidden>
       <div class="period-header" id="period-header">
         <div class="agenda-heading">
           <p id="agenda-mode" hidden></p>
@@ -79,9 +86,6 @@
         </div>
       </div>
       <div class="agenda-tools">
-        <label class="sr-only" for="search">Rechercher dans cet agenda</label>
-        <input id="search" type="search" placeholder="Rechercher dans cet agenda" hidden>
-        <button type="button" id="filter-nearby" aria-pressed="false" hidden>Filtre géographique</button>
         <button type="button" id="show-day-map" hidden>Voir la carte du jour</button>
         <button type="button" id="show-dismissed" aria-pressed="false" hidden>Événements effacés</button>
       </div>
@@ -118,7 +122,7 @@
   </main>
   <nav class="phone-nav" aria-label="Navigation de l’agenda">
     <button type="button" id="nav-calendar"><span class="nav-icon nav-calendar" aria-hidden="true"></span>Agenda</button>
-    <button type="button" id="nav-search"><span class="nav-icon nav-search" aria-hidden="true"></span>Recherche</button>
+    <button type="button" id="nav-search" aria-pressed="false"><span class="nav-icon nav-search" aria-hidden="true"></span>Recherche</button>
     <button type="button" id="nav-favorites" aria-pressed="false"><span class="nav-icon nav-heart" aria-hidden="true">♡</span>Favoris</button>
     <button type="button" id="edit-profile"><span class="nav-icon nav-profile" aria-hidden="true"></span>Profil</button>
   </nav>
