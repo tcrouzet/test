@@ -285,6 +285,8 @@ function createAgendaProfile(catalog, onSave) {
       const choice = {...choices[key]};
       if (value) choice[field] = true;
       else delete choice[field];
+      if (value && field === "marked") delete choice.downvoted;
+      if (value && field === "downvoted") delete choice.marked;
       if (Object.keys(choice).length) choices[key] = choice;
       else delete choices[key];
       persist({...preferences, choices});

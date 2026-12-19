@@ -154,7 +154,7 @@ function createDayMap() {
   }
 
   function show(day, cards, location, distance, focusLocal) {
-    panel.hidden = showButton.hidden = !day;
+    panel.hidden = showButton.disabled = !day;
     selection.replaceChildren();
     markers.replaceChildren();
     points = [];

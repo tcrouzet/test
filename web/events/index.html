@@ -4,12 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Agenda des événements</title>
-  <link rel="stylesheet" href="agenda.css?v=0f2024cb5478">
+  <link rel="stylesheet" href="agenda.css?v=6e2bf862b8d7">
   <script src="events.js?v=1033a38dc716" defer></script>
   <script src="agendas.js?v=2e4495ad8685" defer></script>
-  <script src="day-map.js?v=dc734dbb403b" defer></script>
-  <script src="profile.js?v=856484585d71" defer></script>
-  <script src="agenda.js?v=cb9f06b98e9c" defer></script>
+  <script src="day-map.js?v=dc01683800c2" defer></script>
+  <script src="profile.js?v=878bc700ce9f" defer></script>
+  <script src="agenda.js?v=ea39a520460d" defer></script>
 </head>
 <body>
   <div class="phone">
@@ -32,7 +32,7 @@
     <div class="page masthead-inner">
       <div>
         <h1><a href="index.html" aria-label="Agenda, accueil"><span class="agenda-brand" aria-hidden="true"></span></a></h1>
-        <p id="agenda-total" class="agenda-total" hidden></p>
+        <p id="agenda-total" class="agenda-total" role="status" hidden></p>
       </div>
     </div>
   </header>
@@ -71,6 +71,7 @@
         <select id="category"><option value="">Toutes les catégories</option></select>
         <label for="subcategory">Sous-catégorie</label>
         <select id="subcategory"><option value="">Toutes les sous-catégories</option></select>
+        <button type="button" id="nav-favorites">Coups de cœur</button>
       </div>
     </section>
     <section class="agenda" id="agenda-details" aria-labelledby="period" hidden>
@@ -85,10 +86,7 @@
           <button type="button" id="next-page" aria-label="Page suivante">›</button>
         </div>
       </div>
-      <div class="agenda-tools">
-        <button type="button" id="show-day-map" hidden>Voir la carte du jour</button>
-        <button type="button" id="show-dismissed" aria-pressed="false" hidden>Événements effacés</button>
-      </div>
+      <button type="button" id="show-dismissed" aria-pressed="false" hidden>Événements effacés</button>
       <p id="choice-status" class="choice-status" role="status"></p>
       <section id="suggestions" class="suggestions" aria-labelledby="suggestions-title" hidden>
         <h3 id="suggestions-title">À découvrir</h3>
@@ -122,8 +120,8 @@
   </main>
   <nav class="phone-nav" aria-label="Navigation de l’agenda">
     <button type="button" id="nav-calendar"><span class="nav-icon nav-calendar" aria-hidden="true"></span>Agenda</button>
+    <button type="button" id="show-day-map" aria-controls="day-map" disabled><span class="nav-icon nav-map" aria-hidden="true"></span>Carte</button>
     <button type="button" id="nav-search" aria-pressed="false"><span class="nav-icon nav-search" aria-hidden="true"></span>Recherche</button>
-    <button type="button" id="nav-favorites" aria-pressed="false"><span class="nav-icon nav-heart" aria-hidden="true">♡</span>Favoris</button>
     <button type="button" id="edit-profile"><span class="nav-icon nav-profile" aria-hidden="true"></span>Profil</button>
   </nav>
   </div>

@@ -128,12 +128,12 @@ function replaceOptions(select, values, selected, title) {
   select.value = selected;
 }
 
-function inPersonalAgenda(event) {
-  const choice = personal.choice(event);
+function inSelectedAgenda(event, choice = personal?.choice(event)) {
+  if (agenda !== personalAgendaId) return !choice?.dismissed;
   if (showDismissed) return choice.dismissed;
   if (choice.dismissed) return false;
   if (favoritesOnly) return choice.favorite;
-  return (choice.marked || choice.favorite || personal.matches(event)) && fitsGeographicFilter(event);
+  return choice.marked || choice.favorite || personal.matches(event);
 }
 
 function openAgendaExhibitionLink(event) {
@@ -144,20 +144,21 @@ function openAgendaExhibitionLink(event) {
   }
 }
 
-function fitsGeographicFilter(event, distance) {
-  if (!filterByLocation || !personal.location || event.retransmissions?.length) return true;
-  if ((distance ?? eventDistance(personal.location, event.geolocalisation)) <= personal.radius) return true;
+function fitsGeographicFilter(event, origin) {
+  if (!origin || event.retransmissions?.length) return true;
+  if (eventDistance(origin, event.geolocalisation) <= personal.radius) return true;
   if (Date.parse(event.date_fin) - Date.parse(event.date) >= longEventSpan) return true;
   const dates = exhibitionDates.get(openAgendaExhibitionLink(event));
   return Boolean(dates && Date.parse(dates.last) - Date.parse(dates.first) >= longEventSpan);
 }
 
-function renderCalendar() {
+function renderCalendar(localOrigin) {
   const monthDate = asDate(`${state.month}-01`);
   const dayCount = new Date(monthDate.getFullYear(), monthDate.getMonth() + 1, 0).getDate();
   const offset = (monthDate.getDay() + 6) % 7;
   let counts = dayOrder;
   let tones = dayTones;
+  let visible = 0, total = 0;
   if (personal?.exists) {
     counts = new Map();
     tones = new Map();
@@ -166,7 +167,13 @@ function renderCalendar() {
       if (start > state.month || end < state.month) continue;
       if (state.category && event.categorie !== state.category) continue;
       if (state.subcategory && event.sous_categorie !== state.subcategory) continue;
-      if (agenda === personalAgendaId ? !inPersonalAgenda(event) : personal.choice(event).dismissed) continue;
+      if (!inSelectedAgenda(event)) continue;
+      const inRadius = fitsGeographicFilter(event, localOrigin);
+      if (localOrigin && (!state.day || (event.date <= state.day && (event.date_fin || event.date) >= state.day))) {
+        total++;
+        if (inRadius) visible++;
+      }
+      if (!inRadius) continue;
       const first = Math.max(start === state.month ? Number(event.date.slice(8)) : 1,
         state.month === currentMonth ? Number(today.slice(8)) : 1);
       const last = end === state.month ? Number((event.date_fin || event.date).slice(8)) : dayCount;
@@ -195,10 +202,12 @@ function renderCalendar() {
     if (count) {
       button.dataset.hasEvents = "";
       button.dataset.category = tones.get(key);
+      if (localOrigin) button.append(node("span", "day-count", numberFormat.format(count)));
     }
     cells.push(button);
   }
   ui.calendar.replaceChildren(...cells);
+  return {visible, total};
 }
 
 function countLabel(count) {
@@ -278,13 +287,17 @@ function renderEvent(event, suggestion = false) {
       card.append(node("p", "event-meta", `${numberFormat.format(Math.round(distance))} km à vol d’oiseau`));
     }
     const actions = node("div", "event-actions");
+    actions.setAttribute("role", "group");
+    actions.setAttribute("aria-label", `Actions pour ${event.nom}`);
     const choice = personal.choice(event);
-    const action = (label, field, value, message, pressed) => {
-      const button = node("button", "", label);
+    const action = (symbol, field, label, message) => {
+      const button = node("button", field === "dismissed" && choice.dismissed ? "" : "event-icon-button", symbol);
       button.type = "button";
-      if (pressed !== undefined) button.setAttribute("aria-pressed", String(pressed));
+      button.title = label;
+      button.setAttribute("aria-label", label);
+      if (field !== "dismissed") button.setAttribute("aria-pressed", String(Boolean(choice[field])));
       button.addEventListener("click", () => {
-        const saved = personal.setChoice(event, field, value);
+        const saved = personal.setChoice(event, field, !choice[field]);
         render();
         ui["choice-status"].textContent = saved ? message : `${message} Choix conservé dans cet onglet.`;
         ui.period.focus({preventScroll: true});
@@ -293,16 +306,15 @@ function renderEvent(event, suggestion = false) {
       return button;
     };
     if (choice.dismissed) {
-      action("Rétablir", "dismissed", false, "Événement rétabli.");
+      action("Rétablir", "dismissed", "Rétablir l’événement", "Événement rétabli.");
     } else {
-      action(choice.marked ? "Marqué" : "Marquer", "marked", !choice.marked,
-        choice.marked ? "Marque retirée." : "Événement marqué.", Boolean(choice.marked));
-      const heart = action(choice.favorite ? "♥" : "♡", "favorite", !choice.favorite,
-        choice.favorite ? "Coup de cœur retiré." : "Coup de cœur ajouté.", Boolean(choice.favorite));
-      heart.className = "heart-action";
-      heart.setAttribute("aria-label", choice.favorite ? "Retirer le coup de cœur" : "Mettre un coup de cœur");
-      action("Effacer", "dismissed", true,
+      const trash = action("", "dismissed", "Effacer l’événement",
         "Événement effacé de ton agenda. Tu peux le rétablir depuis « Événements effacés ».");
+      trash.append(node("span", "trash-icon"));
+      action("+", "marked", "Vote positif", choice.marked ? "Vote positif retiré." : "Vote positif enregistré.");
+      action("−", "downvoted", "Vote négatif", choice.downvoted ? "Vote négatif retiré." : "Vote négatif enregistré.");
+      action(choice.favorite ? "♥" : "♡", "favorite", "Coup de cœur",
+        choice.favorite ? "Coup de cœur retiré." : "Coup de cœur ajouté.");
     }
     card.append(actions);
   }
@@ -318,8 +330,6 @@ function render() {
   replaceOptions(ui.subcategory, subcategories.map(value => [value, value]),
     state.subcategory, "Toutes les sous-catégories");
   if (ui.search.value !== state.query) ui.search.value = state.query;
-  renderCalendar();
-
   const query = fold(state.query);
   const searching = searchOpen || Boolean(state.query);
   const calendarView = !searching && !favoritesOnly;
@@ -328,14 +338,16 @@ function render() {
   ui["search-panel"].hidden = !searching;
   ui["agenda-details"].hidden = !showDetails;
   const isPersonal = agenda === personalAgendaId;
-  const origin = isPersonal && !favoritesOnly && !showDismissed ? personal.location : null;
-  ui["agenda-total"].textContent = origin && filterByLocation ? `${origin.label} · ${numberFormat.format(personal.radius)} km` :
-    `${countLabel(events.length)} au programme`;
+  const origin = !favoritesOnly && !showDismissed ? personal?.location : null;
+  const localOrigin = filterByLocation && (calendarView || isPersonal) ? origin : null;
+  const {visible, total} = renderCalendar(localOrigin);
+  ui["agenda-total"].textContent = calendarView && localOrigin
+    ? `${origin.label} · ${numberFormat.format(personal.radius)} km · ${numberFormat.format(visible)} / ${countLabel(total)} ${state.day ? "ce jour" : "ce mois"}`
+    : `${countLabel(events.length)} au programme`;
   ui["local-filter"].hidden = !origin;
   ui["filter-nearby"].checked = filterByLocation;
   ui["show-dismissed"].hidden = !isPersonal || !calendarView;
   ui["show-dismissed"].setAttribute("aria-pressed", String(showDismissed));
-  ui["nav-favorites"].setAttribute("aria-pressed", String(favoritesOnly));
   ui["nav-search"].setAttribute("aria-pressed", String(searching));
   ui["nav-calendar"].setAttribute("aria-pressed", String(calendarView));
   ui["agenda-mode"].hidden = !isPersonal;
@@ -360,13 +372,12 @@ function render() {
     if (state.subcategory && event.sous_categorie !== state.subcategory) return;
     if (query && !query.split(" ").every(part => searchText[index].includes(part))) return;
     if ((!query || isPersonal) && (event.date > lastDay || (event.date_fin || event.date) < firstDay)) return;
-    if (!isPersonal && personal?.choice(event).dismissed) return;
-    if (isPersonal && !inPersonalAgenda(event)) {
-      const choice = personal.choice(event);
-      const distance = eventDistance(personal.location, event.geolocalisation);
-      if (calendarView && !showDismissed && !choice.dismissed && !choice.marked && !choice.favorite &&
-          !personal.matches(event) && fitsGeographicFilter(event, distance)) {
-        suggestions.push({event, distance});
+    if (!fitsGeographicFilter(event, localOrigin)) return;
+    const choice = personal?.choice(event);
+    if (!inSelectedAgenda(event, choice)) {
+      if (isPersonal && calendarView && !showDismissed && !choice.dismissed) {
+        const distance = eventDistance(personal.location, event.geolocalisation);
+        suggestions.push({event, distance, downvoted: Boolean(choice.downvoted)});
       }
       return;
     }
@@ -419,7 +430,8 @@ function render() {
     section.append(heading, cards);
     ui.events.append(section);
   }
-  suggestions.sort((a, b) => (a.distance === b.distance ? 0 : a.distance - b.distance));
+  suggestions.sort((a, b) => Number(a.downvoted) - Number(b.downvoted) ||
+    (a.distance === b.distance ? 0 : a.distance - b.distance));
   const picks = suggestions.slice(0, 3);
   ui.suggestions.hidden = !picks.length;
   ui["suggestion-cards"].replaceChildren(...picks.map(({event}) => {
@@ -427,7 +439,7 @@ function render() {
     if (state.day) dayCards.set(event, card);
     return card;
   }));
-  dayMap?.show(calendarView ? state.day : "", dayCards, origin, personal?.radius, filterByLocation);
+  dayMap?.show(calendarView ? state.day : "", dayCards, isPersonal ? origin : localOrigin, personal?.radius, Boolean(localOrigin));
 }
 
 function showMonth(month) {
